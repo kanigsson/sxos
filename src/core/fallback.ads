@@ -1,4 +1,5 @@
 with Truetype;
+with Font_Buffers;
 with Truetype.Identity;
 with UTF8;
 
@@ -31,8 +32,7 @@ is
    --  Append F to the chain, unless it is there already or the chain is
    --  full.
    procedure Add (F : Truetype.Font)
-     with Global => (In_Out => State,
-                     Input  => Truetype.Identity.Addresses);
+     with Global => (In_Out => State);
 
    function Count return Count_Type
      with Global => State;
@@ -51,7 +51,7 @@ is
       Found  : out Truetype.Font;
       Source : out Count_Type;
       G      : out Natural)
-     with Global => State,
+     with Global => (State, Font_Buffers.State),
           Post   => G = 0 or else G < Truetype.Num_Glyphs (Found);
 
 end Fallback;

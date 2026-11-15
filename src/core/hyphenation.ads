@@ -27,23 +27,29 @@ is
    Direct_Last : constant := 16#52F#;
    Max_Extra   : constant := 32;
 
-   type Letter_Map is array (UTF8.Code_Point range 0 .. Direct_Last) of Letter;
-   type Root_Array is array (Letter) of Natural;
-   type Letter_Array is array (Positive range <>) of Letter;
-   type Link_Array is array (Positive range <>) of Natural;
-   type Extra_Codes is array (1 .. Max_Extra) of UTF8.Code_Point;
-   type Extra_Letters is array (1 .. Max_Extra) of Letter;
+   type Letter_Map is array (UTF8.Code_Point range 0 .. Direct_Last) of Letter
+     with Default_Component_Value => 0;
+   type Root_Array is array (Letter) of Natural
+     with Default_Component_Value => 0;
+   type Letter_Array is array (Positive range <>) of Letter
+     with Default_Component_Value => 0;
+   type Link_Array is array (Positive range <>) of Natural
+     with Default_Component_Value => 0;
+   type Extra_Codes is array (1 .. Max_Extra) of UTF8.Code_Point
+     with Default_Component_Value => 0;
+   type Extra_Letters is array (1 .. Max_Extra) of Letter
+     with Default_Component_Value => 0;
 
    --  Nodes are 1 .. Used (0 is "none").  A node's children are a list
    --  through Sibling starting at Child; the first letter of a pattern is
    --  looked up directly in Root.  A node ending a pattern has Value, the
    --  index in Pool of that pattern's Depth + 1 digits (else 0).
    type Trie (Nodes : Natural; Pool_Size : Natural) is record
-      Left_Min, Right_Min : Positive;   --  letters kept before / after a break
-      Used, Pool_Used     : Natural;
-      Alphabet            : Letter;     --  letters in use: 1 .. Alphabet
+      Left_Min, Right_Min : Positive := 1;   --  letters kept before / after a break
+      Used, Pool_Used     : Natural := 0;
+      Alphabet            : Letter := 0;     --  letters in use: 1 .. Alphabet
       Map                 : Letter_Map;
-      Extra_Count         : Natural range 0 .. Max_Extra;
+      Extra_Count         : Natural range 0 .. Max_Extra := 0;
       Extra_Code          : Extra_Codes;
       Extra_Letter        : Extra_Letters;
       Root                : Root_Array;
@@ -52,8 +58,6 @@ is
       Value               : Link_Array (1 .. Nodes);
       Pool                : Bytes.Byte_Array (1 .. Pool_Size);
    end record;
-
-   type Trie_Ref is access constant Trie;
 
    --  The trie size Text needs (an upper bound; exact when the patterns are
    --  sorted, as the hyph-utf8 files are).

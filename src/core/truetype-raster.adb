@@ -1,5 +1,8 @@
 package body Truetype.Raster
-  with SPARK_Mode => On
+  with SPARK_Mode => On,
+       Refined_State =>
+         (State => (Edges, N_Edges, Peak, Exp, N_Exp,
+                    Cross_X, Cross_D, N_Cross, Acc))
 is
 
    --  Fixed point: pixel space with 8 fractional bits, y growing DOWN (the
@@ -41,19 +44,6 @@ is
    N_Edges : Natural range 0 .. Max_Edges := 0;
    Peak    : Natural := 0;
 
-   function Advance_Px
-     (F : Font; G : Natural; Pixel_Size : Positive) return Natural
-   is (Natural
-         (Long_Long_Integer'Min
-            (Long_Long_Integer (Natural'Last),
-             (Long_Long_Integer (Truetype.Advance (F, G))
-              * Long_Long_Integer (Pixel_Size)
-              + Long_Long_Integer (F.Upem) / 2)
-             / Long_Long_Integer (F.Upem))));
-
-   function Peak_Edges return Natural is (Peak);
-   function Edge_Capacity return Natural is (Max_Edges);
-
    --  One contour, expanded so that implicit on-curve midpoints are explicit.
    type XY is record
       X, Y : Fix := 0;
@@ -66,8 +56,8 @@ is
    --  first end.
    subtype Cross_Fix is Integer range -3 * Fix_Limit .. 3 * Fix_Limit;
 
-   Cross_X   : array (0 .. Max_Crossings - 1) of Cross_Fix;
-   Cross_D   : array (0 .. Max_Crossings - 1) of Direction;
+   Cross_X   : array (0 .. Max_Crossings - 1) of Cross_Fix := (others => 0);
+   Cross_D   : array (0 .. Max_Crossings - 1) of Direction := (others => 0);
    N_Cross   : Natural range 0 .. Max_Crossings := 0;
 
    --  Per-pixel coverage accumulator.  The spans between consecutive sorted
@@ -76,7 +66,20 @@ is
    --  keeps the final scaling in range; the accumulation saturates there,
    --  which by that argument it never reaches.
    subtype Acc_Value is Natural range 0 .. Max_Supersample * Frac;
-   Acc : array (0 .. Max_Size - 1) of Acc_Value;
+   Acc : array (0 .. Max_Size - 1) of Acc_Value := (others => 0);
+
+   function Advance_Px
+     (F : Font; G : Natural; Pixel_Size : Positive) return Natural
+   is (Natural
+         (Long_Long_Integer'Min
+            (Long_Long_Integer (Natural'Last),
+             (Long_Long_Integer (Truetype.Advance (F, G))
+              * Long_Long_Integer (Pixel_Size)
+              + Long_Long_Integer (F.Upem) / 2)
+             / Long_Long_Integer (F.Upem))));
+
+   function Peak_Edges return Natural is (Peak);
+   function Edge_Capacity return Natural is (Max_Edges);
 
    -----------------
    -- Small maths --

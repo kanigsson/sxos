@@ -1,3 +1,4 @@
+pragma SPARK_Mode (On);
 with Book_Source;
 with Image_FS;
 with Image_Scan;

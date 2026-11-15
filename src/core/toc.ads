@@ -30,7 +30,8 @@ is
 
    --  An upper bound on the number of entries: the <a> tags of a nav
    --  document, the <content> tags of an NCX.
-   function Count_Links (Doc : String; Is_Nav : Boolean) return Natural;
+   function Count_Links (Doc : String; Is_Nav : Boolean) return Natural
+     with Post => Count_Links'Result <= Doc'Length;
 
    --  The entries in document order.  In a nav document, the toc nav is
    --  used, or the first nav when none says it is the toc; links with no

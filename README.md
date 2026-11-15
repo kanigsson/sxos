@@ -2,9 +2,12 @@
 
 A minimal e-reader firmware for the Xteink X4 Pro (ESP32-S3R8, 800×480 1 bpp
 UC8279 panel, microSD, GT911 touch), written in Ada on a bare-metal runtime:
-no ESP-IDF, no FreeRTOS, no Wi-Fi. Data-transforming code (parsers, layout,
-UI state, framebuffer maths) is written in SPARK and proved free of
-run-time errors (SPARK silver).
+no ESP-IDF, no FreeRTOS, no Wi-Fi. The portable core targets SPARK silver
+(absence of run-time errors). GNATprove checks the application, device
+protocols, storage, parsing and rendering. The reader additions still have
+open checks, including folder scanning and picture rendering. Small Ada
+adapters handle hardware access. Native tests exercise the same application
+and core against models of the hardware.
 
 ## Features
 
@@ -34,8 +37,8 @@ run-time errors (SPARK silver).
 - **Off:** holding the power button for 1.5 s turns the device off; holding
   it for 1 s turns it on again, into the Library.
 
-Western scripts only (Latin, Greek, Cyrillic); no CJK, no bold/italic, no
-table of contents yet. See [`docs/design.md`](docs/design.md) for the design
+The reader supports Latin, Greek, Cyrillic and Hangul with a suitable font.
+See [`docs/design.md`](docs/design.md) for the design
 and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what could come next.
 
 ## The SD card
@@ -96,8 +99,8 @@ the backup and recovery steps.
 
 `src/core/` also compiles natively. `preview/` renders any screen to a PGM
 image from a directory or a FAT32 image standing in for the SD card, and
-has host checks for FAT32, the book decoders, the Reader's navigation and
-the store:
+has host checks for FAT32, the book decoders, the Reader's navigation, the
+store and display command/plane encoding:
 
 ```sh
 preview/preview.sh CARD library out.pgm
@@ -110,10 +113,13 @@ See [`CLAUDE.md`](CLAUDE.md) for the details.
 
 - `src/core/` — portable code: FAT32, ZIP/OPF/XHTML/TXT book sources, the
   TrueType engine, page layout, hyphenation, the Library, Reader, Settings
-  and sleep screens, the 1 bpp frame, and the store's record format.
-- `src/device/` — hardware: `x4_display` (UC8279), `x4_touch` (GT911),
-  `card` (SDMMC), `gauge` (CW2017), `int_flash` and `device_store`
-  (internal flash), `power` (buttons, deep sleep), and `main`.
+  and sleep screens, the 1 bpp frame, display/touch/gauge protocols, storage
+  validation, power policy, the firmware's filesystem/reader/store instances,
+  and the application initialization/polling logic.
+- `src/device/` — hardware: `display_io` (GPIO, SPI/DMA, timing),
+  `touch_io` (GT911), `card_io` (SDMMC), `gauge_io` (CW2017),
+  `flash_io` (internal flash), `power_io` (RTC, buttons, deep sleep),
+  `application_io` (navigation GPIO and logging), and the thin `main`.
 - `preview/` — host build and checks.
 - `tools/` — `gen_lockup.py`, which renders the lockup bitmap, and its
   DM Sans face (SIL Open Font License).

@@ -5,7 +5,7 @@ with Xhtml_Text;
 package body Page_Layout
   with SPARK_Mode => On
 is
-   use type Hyphenation.Trie_Ref;
+   use type Hyphenation.Storage.Handle;
    use type UTF8.Code_Point;
 
    LF : constant Character := ASCII.LF;
@@ -45,7 +45,7 @@ is
                 Natural'Max
                   (1, Natural'Min (Max_Px, Text_Metrics.Advance
                                      (T, F, Character'Pos ('0')))),
-              Hyph        => null);
+              Hyph        => Hyphenation.Storage.No_Patterns);
    end Make;
 
    procedure Use_Code_Face (G : in out Geometry; C : Truetype.Font) is
@@ -187,7 +187,7 @@ is
    procedure Hyphenate_Run
      (T         : Text_Metrics.Table;
       F         : Truetype.Font;
-      H         : Hyphenation.Trie;
+      H         : Hyphenation.Storage.Handle;
       Text      : String;
       Run_First : Positive;
       Run_Last  : Positive;
@@ -241,7 +241,7 @@ is
       if N = 0 then
          return;
       end if;
-      Hyphenation.Hyphenate (H, Word (1 .. N), Breaks (1 .. N));
+      Hyphenation.Storage.Hyphenate (H, Word (1 .. N), Breaks (1 .. N));
       declare
          Start : constant Natural :=
            Add_Kern (Run_W, Text_Metrics.Kern (T, Before, Word (1)));
@@ -429,7 +429,7 @@ is
 
       --  Hyphenate the word it is in, or the one it ends.  Any break found
       --  there is later than the ones before the word.
-      if G.Hyph /= null and then In_Run then
+      if Hyphenation.Storage.Valid (G.Hyph) and then In_Run then
          declare
             Run_Last : Natural := Q - 1;
             Shy      : Boolean := Run_Shy;
@@ -458,7 +458,7 @@ is
             end if;
             if not Shy and then Run_Last >= Run_First then
                Hyphenate_Run
-                 (T, F, G.Hyph.all, Text, Run_First, Run_Last, Run_W,
+                 (T, F, G.Hyph, Text, Run_First, Run_Last, Run_W,
                   Run_Before, Hyphen_W, Budget, H_Last, H_Width, Found);
                if Found then
                   L.Last := H_Last;
@@ -543,7 +543,7 @@ is
    --  when the run is not to be hyphenated: it has a soft hyphen (then only
    --  those break it), or it is longer than Hyphenation.Max_Word.
    procedure Word_Points
-     (H      : Hyphenation.Trie;
+     (H      : Hyphenation.Storage.Handle;
       Text   : String;
       Q, PE  : Positive;
       Points : out Hyphenation.Break_Array;
@@ -579,7 +579,7 @@ is
          P := P2;
       end loop;
       if N > 0 then
-         Hyphenation.Hyphenate (H, Word (1 .. N), Points (1 .. N));
+         Hyphenation.Storage.Hyphenate (H, Word (1 .. N), Points (1 .. N));
       end if;
    end Word_Points;
 
@@ -606,7 +606,7 @@ is
         Text_Metrics.Advance (T, F, Character'Pos (' '));
       Hyphen_W : constant Natural :=
         Text_Metrics.Advance (T, F, Character'Pos ('-'));
-      Hyph     : constant Boolean := Liang and then G.Hyph /= null;
+      Hyph     : constant Boolean := Liang and then Hyphenation.Storage.Valid (G.Hyph);
 
       Q      : Positive := PS;
       Q2     : Positive;
@@ -741,7 +741,7 @@ is
                   Run_I := 0;
                   Run_N := 0;
                   if Hyph then
-                     Word_Points (G.Hyph.all, Text, Q, PE, Points, Run_N);
+                     Word_Points (G.Hyph, Text, Q, PE, Points, Run_N);
                   end if;
                end if;
                if In_Run and then Run_I < Natural'Last then
@@ -910,7 +910,7 @@ is
       if Ok then
          Choose (G, Space_W, N, Pretolerance, W, Found);
       end if;
-      if not Found and then G.Hyph /= null then
+      if not Found and then Hyphenation.Storage.Valid (G.Hyph) then
          Scan_Paragraph (T, F, G, Text, PS, PE, True, W, N, Ok);
       end if;
       if not Found and then Ok then
@@ -1158,6 +1158,8 @@ is
       W.Cached := False;
       while P <= Text'Last loop
          pragma Loop_Invariant (Count <= Starts'Last);
+         pragma Loop_Invariant
+           (for all I in 1 .. Count => Starts (I) <= Text'Last);
          pragma Loop_Variant (Increases => P);
          if Count = Starts'Last then
             Complete := False;

@@ -167,7 +167,7 @@ begin
          if Ok then
             declare
                Fb_Font : Truetype.Font;
-               Fb_Data : Bytes.Byte_Array_Access;
+               Fb_Data : Truetype.Data_Ref;
                Fb_Face : Font_Catalog.Count_Type := 0;
             begin
                Fonts.Choose_Fallback
@@ -182,7 +182,7 @@ begin
       end;
    else
       Data := Host_Card.Load_Font (Argument (1));
-      Ok := Data /= null;
+      Ok := Data /= Truetype.No_Data;
       if Ok then
          Truetype.Open (Data, Font, Ok);
          Read := Font;
@@ -262,11 +262,8 @@ begin
             declare
                Here : constant Natural := Image_Reader.Contents_Here;
             begin
-               Toc_View.Draw
+               Image_Reader.Draw_Contents
                  (Screen, Font, Argument (4),
-                  Image_Reader.Contents_Labels.all,
-                  Image_Reader.Contents_Lines
-                    (1 .. Image_Reader.Contents_Count),
                   Arg (8, Here), Here, Batt);
                Put_Line ("contents:" & Image_Reader.Contents_Count'Image
                          & " entries, here" & Here'Image & ", drawn in"

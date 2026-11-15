@@ -37,7 +37,9 @@ with Interfaces; use Interfaces;
 --  the caller owns the coverage buffer and every failure is an Ok flag.
 
 package Truetype.Raster
-  with SPARK_Mode => On
+  with SPARK_Mode => On,
+       Abstract_State => State,
+       Initializes => State
 is
 
    --  Coverage is 0 .. 15, one byte per pixel, row-major -- the same 16 levels
@@ -94,7 +96,12 @@ is
       Ok          : out Boolean;
       Supersample : Positive := 4;
       Gain        : Positive := 16)
-     with Pre => Supersample <= Max_Supersample;
+     with Global => (In_Out => State, Input => Font_Buffers.State),
+          Pre => Supersample <= Max_Supersample,
+          Post => W <= Max_Size and then H <= Max_Size
+            and then Long_Long_Integer (W * H) <= Cov'Length
+            and then X_Off in -Max_Reach_Px .. Max_Reach_Px
+            and then Y_Off in -Max_Reach_Px .. Max_Reach_Px;
 
    --  Pen advance of glyph G at Pixel_Size, in whole pixels.  The same value
    --  Render reports, without rasterising anything -- for measuring a line.
@@ -105,7 +112,7 @@ is
    --  High-water mark of the internal edge list since start-up.  The list is
    --  the package's one large static buffer, so this is what to measure before
    --  sizing it for a real build.
-   function Peak_Edges return Natural;
+   function Peak_Edges return Natural with Global => State;
    function Edge_Capacity return Natural;
 
 end Truetype.Raster;

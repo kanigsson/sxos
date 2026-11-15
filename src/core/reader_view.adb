@@ -94,7 +94,7 @@ is
       --  exactly as wide as it was set.
       Bold    : constant Boolean := Page_Layout."=" (L.Kind, Page_Layout.Heading);
 
-      procedure Glyph_At (Fc : Truetype.Font; Id : Natural; Pen : Integer) is
+      procedure Glyph_At (Fc : Truetype.Font; Id : Natural; Pen : Natural) is
          Adv : Natural;
          pragma Warnings
            (GNATprove, Off, """Adv"" is set by ""Draw*"" but not used*",
@@ -103,11 +103,11 @@ is
          for Shift in 0 .. (if Bold then 1 else 0) loop
             if Grey then
                Glyph_Cache.Draw_Grey
-                 (Fr, Masks, Fc, Id, Size, Gain, Pen + Shift, Baseline, Adv);
+                 (Fr, Masks, Fc, Id, Size, Gain, Add_Sat (Pen, Shift), Baseline, Adv);
             else
                Glyph_Cache.Draw
                  (Fr, Fc, Id, Size, Gain, Text_Raster.Ink_Threshold,
-                  Pen + Shift, Baseline, True, Adv);
+                  Add_Sat (Pen, Shift), Baseline, True, Adv);
             end if;
          end loop;
          pragma Warnings
@@ -270,6 +270,9 @@ is
       Mono_Frame.Clear (Masks);
       Status_Bar.Draw (Fr, UI, Title, Batt);
       for I in 1 .. N loop
+         pragma Loop_Invariant (Image_Count <= Max_Images);
+         pragma Loop_Invariant
+           (for all K in 1 .. Image_Count => Images (K).Last <= Text'Last);
          L := W.Lines (I);
          Y := Page_Layout.Add_Sat (Y, L.Gap_Before);
          if L.Last > Text'Last then

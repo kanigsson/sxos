@@ -1,3 +1,4 @@
+pragma SPARK_Mode (On);
 with Hyphen_Loader;
 with Image_FS;
 with Image_Scan;

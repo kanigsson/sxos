@@ -189,6 +189,20 @@ is
    -- Read --
    ----------
 
+   --  Join adjacent initialized slices without mixing this quantified fact
+   --  with the filesystem and transport state in the read loop.
+   procedure Join_Initialized
+     (Data : Bytes.Byte_Array; Cut, Last : Natural)
+     with Ghost, Relaxed_Initialization => Data,
+          Pre => Data'First <= Cut and then Cut <= Last and then Last <= Data'Last
+                 and then Data (Data'First .. Cut - 1)'Initialized
+                 and then Data (Cut .. Last)'Initialized,
+          Post => Data (Data'First .. Last)'Initialized
+   is
+   begin
+      null;
+   end Join_Initialized;
+
    procedure Read
      (V      : in out Volume;
       F      : in out File;
@@ -230,10 +244,10 @@ is
             Dest       : constant Natural := Into'First + Count;
             N          : Natural;
          begin
+            pragma Assert (Blk < V.Per_Cluster);
             if In_Blk = 0 and then Remaining >= Block_Size then
                --  Whole blocks straight into the caller's buffer, up to the
                --  end of this cluster: one multi-block read.
-               pragma Assert (Blk < V.Per_Cluster);
                N := Natural'Min
                  (Remaining / Block_Size, Natural (V.Per_Cluster - Blk))
                  * Block_Size;
@@ -250,8 +264,8 @@ is
             exit when not Ok;
             --  The block just read extends the initialised prefix.
             pragma Assert (Into (Dest .. Dest + (N - 1))'Initialized);
-            pragma Assert
-              (Into (Into'First .. Dest + (N - 1))'Initialized);
+            pragma Assert (Into (Into'First .. Dest - 1)'Initialized);
+            Join_Initialized (Into, Dest, Dest + (N - 1));
             Count := Count + N;
             Pos := Pos + Unsigned_32 (N);
          end;

@@ -34,7 +34,8 @@ is
    procedure Add (L : in out List; Name : String; Size : Unsigned_32);
 
    function Name (L : List; I : Index) return String
-     with Pre => I <= L.Count;
+     with Pre => I <= L.Count,
+          Post => Name'Result'First = 1 and then Name'Result'Last <= Max_Name;
 
    --  One level of folders under /Books.  A folder is an entry whose name
    --  ends in '/' ("Papers/"); a book in it is named "Papers/x.epub", so

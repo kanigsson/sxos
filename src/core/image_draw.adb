@@ -1,21 +1,19 @@
-with Interfaces; use Interfaces;
-
 package body Image_Draw
   with SPARK_Mode => On
 is
    Max_Dim : constant := 2**14;
 
    procedure Header
-     (Data   : Bytes.Byte_Array;
+     (Data   : String;
       W, H   : out Natural;
       Pixels : out Natural;
       Ok     : out Boolean)
    is
-      P      : Natural := Data'First;
-      Maxval : Natural := 0;
+      P      : Natural;
+      Maxval : Natural;
 
-      function Is_White (B : Unsigned_8) return Boolean is
-        (B = 32 or else B = 9 or else B = 10 or else B = 13);
+      function Is_White (B : Character) return Boolean is
+        (B in ' ' | ASCII.HT | ASCII.LF | ASCII.CR);
 
       --  Skip white space and comments, then read a number of at most five
       --  digits.  Good is False when there is none.
@@ -29,8 +27,8 @@ is
             if Is_White (Data (P)) then
                exit when P = Natural'Last;
                P := P + 1;
-            elsif Data (P) = Character'Pos ('#') then
-               while P <= Data'Last and then Data (P) /= 10 loop
+            elsif Data (P) = '#' then
+               while P <= Data'Last and then Data (P) /= ASCII.LF loop
                   pragma Loop_Variant (Increases => P);
                   exit when P = Natural'Last;
                   P := P + 1;
@@ -41,12 +39,12 @@ is
             end if;
          end loop;
          while P <= Data'Last
-           and then Data (P) in Character'Pos ('0') .. Character'Pos ('9')
+           and then Data (P) in '0' .. '9'
            and then Digits_Read < 5
          loop
             pragma Loop_Variant (Increases => P);
             pragma Loop_Invariant (N < 10**Digits_Read);
-            N := N * 10 + Natural (Data (P) - Character'Pos ('0'));
+            N := N * 10 + (Character'Pos (Data (P)) - Character'Pos ('0'));
             Digits_Read := Digits_Read + 1;
             exit when P = Natural'Last;
             P := P + 1;
@@ -61,8 +59,8 @@ is
       Pixels := 0;
       Ok := False;
       if Data'Length < 8 or else Data'Last >= Natural'Last - 1
-        or else Data (Data'First) /= Character'Pos ('P')
-        or else Data (Data'First + 1) /= Character'Pos ('5')
+        or else Data (Data'First) /= 'P'
+        or else Data (Data'First + 1) /= '5'
       then
          return;
       end if;
@@ -91,7 +89,7 @@ is
      (Fr     : in out Mono_Frame.Frame;
       Masks  : in out Mono_Frame.Grey_Masks;
       Grey   : Boolean;
-      Data   : Bytes.Byte_Array;
+      Data   : String;
       Left, Width, Top, Max_H : Natural;
       Ok     : out Boolean)
    is
@@ -116,7 +114,7 @@ is
          Nxt := (others => 0);
          for X in 0 .. Cols - 1 loop
             --  Darkness 0 (white) .. 255 (black), with the error owed.
-            Ink := 255 - Natural (Data (Pixels + Y * W + X))
+            Ink := 255 - Character'Pos (Data (Pixels + Y * W + X))
               + Cur (X) / 16;
             Ink := Integer'Max (-255, Integer'Min (510, Ink));
             if Grey then

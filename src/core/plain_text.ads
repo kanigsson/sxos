@@ -14,7 +14,9 @@ is
    Paragraph_Break : constant Character := ASCII.LF;
 
    --  An Output length that always suffices for Input.
-   function Output_Bound (Input : Bytes.Byte_Array) return Natural;
+   function Output_Bound (Input : Bytes.Byte_Array) return Natural
+     with Post => Long_Long_Integer (Output_Bound'Result)
+                    <= 3 * Long_Long_Integer (Input'Length);
 
    procedure Normalize
      (Input  : Bytes.Byte_Array;

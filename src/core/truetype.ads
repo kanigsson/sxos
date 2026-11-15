@@ -1,12 +1,13 @@
 with Interfaces; use Interfaces;
 with Bytes;
+with Font_Buffers;
 
 --  Minimal TrueType (sfnt) outline reader -- the parsing half of an ON-DEVICE
 --  text renderer.
 --
 --  Copied from the T5 4.7 spikes (epd_common, originally hangul_epd) and owned
 --  by sxos from here on.  The reader loads a .ttf from the SD card's /Fonts
---  folder into PSRAM and hands this package a pointer to it: outlines cost the
+--  folder into PSRAM and hands this package an immutable storage handle: outlines cost the
 --  same at every type size, so the font-size setting needs no extra files.
 --
 --  SCOPE.  Deliberately the stb_truetype subset: head, maxp, hhea, hmtx, loca,
@@ -29,10 +30,11 @@ is
 
    subtype Byte_Array is Bytes.Byte_Array;
 
-   --  The font file, read in place.  On the host this is a mapped/loaded file;
-   --  on the target it would be a flash or PSRAM region -- nothing here copies
-   --  or mutates it.
-   type Data_Ref is access constant Byte_Array;
+   --  The font file, owned by Font_Buffers and read in place. Handles carry
+   --  a generation, so releasing storage invalidates every Font using it.
+   --  No mutable pointer escapes the owner.
+   subtype Data_Ref is Font_Buffers.Handle;
+   No_Data : constant Data_Ref := Font_Buffers.No_Buffer;
 
    type Font is private;
 

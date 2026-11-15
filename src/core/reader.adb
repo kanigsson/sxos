@@ -1,20 +1,27 @@
 with Image_Draw;
+with Toc;
+with Toc_View;
 with Language_Guess;
 with Page_Layout;
 with Reader_View;
 with Text_Metrics;
 
-package body Reader is
+package body Reader
+  with SPARK_Mode => On,
+       Refined_State => (State => (Starts, Work, Book, Opened, Font, Code_Font, Has_Code, Metrics,
+                                  Geo, Current, Loaded, Pages, Shown,
+                                  Meta_Tag, Meta_Last, Lang_Tag, Lang_Last))
+is
    use type Books.Status;
 
    type Offset_Array_Access is access Page_Layout.Offset_Array;
 
-   Starts : constant Offset_Array_Access :=
-     new Page_Layout.Offset_Array (1 .. Max_Pages);
+   Starts : Offset_Array_Access :=
+     new Page_Layout.Offset_Array'(1 .. Max_Pages => 1);
 
    --  Page_Layout's workspace: large, so on the heap.
    type Workspace_Access is access Page_Layout.Workspace;
-   Work : constant Workspace_Access := new Page_Layout.Workspace;
+   Work : Workspace_Access := new Page_Layout.Workspace;
 
    Book    : Books.Book;
    Opened  : Boolean := False;
@@ -23,39 +30,55 @@ package body Reader is
    Has_Code  : Boolean := False;
    --  On the heap: the kerning tables make it large.
    type Metrics_Access is access Text_Metrics.Table;
-   Metrics_Ref : constant Metrics_Access := new Text_Metrics.Table;
-   Metrics : Text_Metrics.Table renames Metrics_Ref.all;
+   Metrics : Metrics_Access := new Text_Metrics.Table;
    Geo     : Page_Layout.Geometry;
 
    Current : Natural := 0;             --  chapter
    Loaded  : Books.Status := Books.OK; --  how loading it went
-   Pages   : Natural := 0;             --  0: no text, or it failed
-   Shown   : Natural := 0;             --  page
+   Pages   : Natural range 0 .. Max_Pages := 0;             --  0: no text, or it failed
+   Shown   : Natural range 0 .. Max_Pages := 0;             --  page
 
    --  The book's language from its metadata, and the current chapter's.
    Max_Tag   : constant := 35;
-   Meta_Tag  : String (1 .. Max_Tag);
-   Meta_Last : Natural := 0;
-   Lang_Tag  : String (1 .. Max_Tag);
-   Lang_Last : Natural := 0;
+   Meta_Tag  : String (1 .. Max_Tag) := (others => ' ');
+   Meta_Last : Natural range 0 .. Max_Tag := 0;
+   Lang_Tag  : String (1 .. Max_Tag) := (others => ' ');
+   Lang_Last : Natural range 0 .. Max_Tag := 0;
 
    function Text_Last return Natural is (Books.Text_Last (Book));
 
-   procedure Set_Language (Tag : String) is
+   function Consistent return Boolean is
+     (Starts /= null and then Starts'First = 1 and then Starts'Last = Max_Pages
+      and then Work /= null and then Metrics /= null
+      and then (if Current > 0 then
+                  Text_Metrics.Size (Metrics.all) <= Page_Layout.Max_Size)
+      and then Current <= Books.Chapter_Count (Book)
+      and then (if Current = 0 then Pages = 0 and then Shown = 0
+                else Shown in 1 .. Natural'Max (1, Pages))
+      and then (if Opened then Current > 0)
+      and then (if Pages > 0 then Text_Last > 0
+                and then (for all I in 1 .. Pages => Starts (I) <= Text_Last)));
+
+   procedure Set_Language (Tag : String)
+     with Post => Lang_Last <= Max_Tag
+   is
       N : constant Natural := Natural'Min (Tag'Length, Max_Tag);
    begin
-      Lang_Tag (1 .. N) := Tag (Tag'First .. Tag'First + N - 1);
+      Lang_Tag (1 .. N) := Tag (Tag'First .. Tag'First + (N - 1));
       Lang_Last := N;
    end Set_Language;
 
    --  Pick the language of the chapter just loaded (see the spec) and its
    --  patterns.
-   procedure Choose_Language (V : in out FS.Volume) is
+   procedure Choose_Language (V : in out FS.Volume)
+     with Pre => Consistent and then Text_Last > 0,
+          Post => Consistent
+   is
       use type Language_Guess.Language;
       G    : constant Language_Guess.Language :=
         Language_Guess.Guess (Books.Text (Book) (1 .. Text_Last));
       Code : constant String := Language_Guess.Code (G);
-      Meta : String renames Meta_Tag (1 .. Meta_Last);
+      Meta : constant String := Meta_Tag (1 .. Meta_Last);
    begin
       if G /= Language_Guess.Unknown then
          --  Keep the metadata's region ("en-GB") when it agrees.
@@ -71,7 +94,15 @@ package body Reader is
    end Choose_Language;
 
    --  Load chapter C and lay it out.
-   procedure Load (V : in out FS.Volume; C : Positive) is
+   procedure Load (V : in out FS.Volume; C : Positive)
+     with Pre => Consistent and then C <= Books.Chapter_Count (Book)
+                  and then Text_Metrics.Size (Metrics.all) <= Page_Layout.Max_Size,
+          Post => Books.Chapter_Count (Book) = Books.Chapter_Count (Book)'Old
+                  and then Consistent and then Current = C and then Shown = 1
+                  and then Opened = Opened'Old
+   is
+      pragma Warnings (GNATprove, Off, "*Complete*not used*",
+                       Reason => "A full page table deliberately truncates the chapter.");
       Complete : Boolean;
    begin
       Books.Load (V, Book, C, Loaded);
@@ -81,7 +112,7 @@ package body Reader is
       if Loaded = Books.OK and then Text_Last > 0 then
          Choose_Language (V);
          Page_Layout.Paginate
-           (Metrics, Font, Geo, Books.Text (Book) (1 .. Text_Last),
+           (Metrics.all, Font, Geo, Books.Text (Book) (1 .. Text_Last),
             Work.all, Starts.all, Pages, Complete);
       end if;
    end Load;
@@ -95,11 +126,24 @@ package body Reader is
    --  there is none.
    procedure Seek
      (V : in out FS.Volume; C : Positive; Step : Integer; Found : out Boolean)
+     with Pre => Consistent and then Step in -1 | 1
+                  and then Text_Metrics.Size (Metrics.all) <= Page_Layout.Max_Size,
+          Post => Books.Chapter_Count (Book) = Books.Chapter_Count (Book)'Old
+                  and then Consistent
+                  and then Opened = Opened'Old
+                  and then (if Found then Current > 0)
    is
       I : Integer := C;
    begin
       Found := False;
       while I in 1 .. Books.Chapter_Count (Book) loop
+         pragma Loop_Invariant (Consistent);
+         pragma Loop_Invariant (Text_Metrics.Size (Metrics.all) <= Page_Layout.Max_Size);
+         pragma Loop_Invariant
+           (Books.Chapter_Count (Book) = Books.Chapter_Count (Book)'Loop_Entry);
+         pragma Loop_Invariant (Opened = Opened'Loop_Entry);
+         pragma Loop_Variant (Decreases => (if Step = 1 then
+           Books.Chapter_Count (Book) - I else I));
          Load (V, I);
          if Showable then
             Found := True;
@@ -129,18 +173,12 @@ package body Reader is
          Result := Books.Not_A_Book;
          return;
       end if;
-      declare
-         Meta : constant String := Books.Language (Book);
-         N    : constant Natural := Natural'Min (Meta'Length, Max_Tag);
-      begin
-         Meta_Tag (1 .. N) := Meta (Meta'First .. Meta'First + N - 1);
-         Meta_Last := N;
-         Set_Language (Meta_Tag (1 .. N));
-      end;
+      Books.Language (Book, Meta_Tag, Meta_Last);
+      Set_Language (Meta_Tag (1 .. Meta_Last));
       Font := F;
-      Text_Metrics.Prepare (Metrics, F, Size);
+      Text_Metrics.Prepare (Metrics.all, F, Positive'Min (Size, Page_Layout.Max_Size));
       Geo := Page_Layout.Make
-        (Metrics, F, Reader_View.Col_Width, Reader_View.Area_Height);
+        (Metrics.all, F, Reader_View.Col_Width, Reader_View.Area_Height);
       if Has_Code then
          Page_Layout.Use_Code_Face (Geo, Code_Font);
       end if;
@@ -162,10 +200,8 @@ package body Reader is
 
    procedure Close is
    begin
-      if Opened then
-         Books.Close (Book);
-         Opened := False;
-      end if;
+      Books.Close (Book);
+      Opened := False;
       Current := 0;
       Pages := 0;
       Shown := 0;
@@ -173,7 +209,11 @@ package body Reader is
 
    function Is_Open return Boolean is (Opened);
 
-   procedure Set_Code_Face (C : Truetype.Font) is
+   procedure Set_Code_Face (C : Truetype.Font)
+     with Refined_Global =>
+       (Output => (Code_Font, Has_Code),
+        Proof_In => (Starts, Work, Metrics, Current, Book, Pages, Shown, Opened))
+   is
    begin
       Code_Font := C;
       Has_Code := True;
@@ -195,7 +235,7 @@ package body Reader is
       end if;
       if not Moved and then Current /= Was_Chapter then
          Load (V, Was_Chapter);
-         Shown := Was_Page;
+         Shown := Natural'Max (Shown, Natural'Min (Was_Page, Pages));
       end if;
    end Next_Page;
 
@@ -217,7 +257,7 @@ package body Reader is
          Shown := Natural'Max (1, Pages);
       elsif Current /= Was_Chapter then
          Load (V, Was_Chapter);
-         Shown := Was_Page;
+         Shown := Natural'Max (Shown, Natural'Min (Was_Page, Pages));
       end if;
    end Prev_Page;
 
@@ -242,10 +282,27 @@ package body Reader is
 
    function Contents_Count return Natural is
      (if Opened then Books.Contents_Count (Book) else 0);
-   function Contents_Lines return Books.Line_Array_Access is
-     (Books.Contents_Lines (Book));
-   function Contents_Labels return Books.String_Access is
-     (Books.Contents_Labels (Book));
+   procedure Draw_Contents
+     (Fr : out Mono_Frame.Frame; F : Truetype.Font; Title : String;
+      Selected, Here : Natural; Batt : Status_Bar.Battery)
+   is
+      Lines : constant access constant Toc.Line_Array := Books.Contents_Lines (Book);
+      Labels : constant access constant String := Books.Contents_Labels (Book);
+      Count : constant Natural := Books.Contents_Count (Book);
+   begin
+      if Lines /= null and then Labels /= null
+        and then Labels'Last < Positive'Last - 3
+        and then (for all I in 1 .. Count =>
+                    Lines (I).Last < Lines (I).First
+                    or else (Lines (I).First >= Labels'First
+                             and then Lines (I).Last <= Labels'Last))
+      then
+         Toc_View.Draw (Fr, F, Title, Labels.all, Lines (1 .. Count),
+                        Selected, Here, Batt);
+      else
+         Toc_View.Draw (Fr, F, Title, "", (1 .. 0 => <>), Selected, Here, Batt);
+      end if;
+   end Draw_Contents;
 
    --  Where entry I's target is in the current chapter's text: its
    --  anchor, or the start.
@@ -266,6 +323,7 @@ package body Reader is
       Best_Off : Positive := 1;
    begin
       for I in 1 .. Contents_Count loop
+         pragma Loop_Invariant (Best <= Contents_Count);
          declare
             T   : constant Books.Target := Books.Contents_Target (Book, I);
             Off : Positive := 1;
@@ -313,33 +371,34 @@ package body Reader is
       end if;
    end Go_To_Entry;
 
-   --  The image whose line is Desc ("H W src") at Place.
+   --  Draw the image described by the chapter span at Place ("H W src").
    procedure Draw_Image
      (V     : in out FS.Volume;
       Fr    : in out Mono_Frame.Frame;
       Masks : in out Mono_Frame.Grey_Masks;
       Grey  : Boolean;
-      Desc  : String;
       Place : Reader_View.Image_Place)
+     with Pre => Consistent and then Place.Last <= Text_Last,
+          Post => Text_Last = Text_Last'Old and then Consistent
    is
-      S      : Natural := Desc'First;
+      S      : Positive := Place.First;
       Spaces : Natural := 0;
       Result : Books.Status;
       Ok     : Boolean := False;
    begin
       --  src starts after the second space.
-      while S <= Desc'Last and then Spaces < 2 loop
-         if Desc (S) = ' ' then
+      while S <= Place.Last and then Spaces < 2 loop
+         if Books.Text (Book) (S) = ' ' then
             Spaces := Spaces + 1;
          end if;
          S := S + 1;
       end loop;
-      if Spaces = 2 and then S <= Desc'Last then
-         Books.Load_Image (V, Book, Desc (S .. Desc'Last), Result);
+      if Spaces = 2 and then S <= Place.Last then
+         Books.Load_Image (V, Book, S, Place.Last, Result);
          if Result = Books.OK and then Books.Image_Size (Book) > 0 then
             Image_Draw.Draw
               (Fr, Masks, Grey,
-               Books.Image (Book) (0 .. Books.Image_Size (Book) - 1),
+               Books.Image (Book).all,
                Reader_View.Margin_X, Reader_View.Col_Width,
                Place.Top, Place.Height, Ok);
          end if;
@@ -353,14 +412,15 @@ package body Reader is
 
    procedure Draw
      (V     : in out FS.Volume;
-      Fr    : in out Mono_Frame.Frame;
-      Masks : in out Mono_Frame.Grey_Masks;
+      Fr    : out Mono_Frame.Frame;
+      Masks : out Mono_Frame.Grey_Masks;
       Grey  : Boolean;
       UI    : Truetype.Font;
       Title : String;
       Batt  : Status_Bar.Battery;
       Menu  : Boolean := False)
    is
+      Last : constant Natural := Text_Last;
       Images : Reader_View.Image_Places;
       Count  : Natural;
    begin
@@ -368,15 +428,13 @@ package body Reader is
       if Pages > 0 then
          Reader_View.Draw_Page
            (Fr, Masks, Grey and not Menu, UI, Font,
-            (if Has_Code then Code_Font else Font), Metrics, Geo,
-            Books.Text (Book) (1 .. Text_Last),
+            (if Has_Code then Code_Font else Font), Metrics.all, Geo,
+            Books.Text (Book) (1 .. Last),
             Starts (Shown), Work.all, Title, Batt, Shown, Pages,
             Images, Count);
          for K in 1 .. Count loop
-            Draw_Image
-              (V, Fr, Masks, Grey and not Menu,
-               Books.Text (Book) (Images (K).First .. Images (K).Last),
-               Images (K));
+            pragma Loop_Invariant (Consistent and then Text_Last = Last);
+            Draw_Image (V, Fr, Masks, Grey and not Menu, Images (K));
          end loop;
       elsif Loaded /= Books.OK then
          Reader_View.Draw_Message

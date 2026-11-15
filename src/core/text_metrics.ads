@@ -1,6 +1,7 @@
 with Interfaces;
 with Fallback;
 with Truetype;
+with Font_Buffers;
 with Truetype.Identity;
 with UTF8;
 
@@ -32,7 +33,7 @@ is
    function Size (T : Table) return Positive;
 
    procedure Prepare (T : in out Table; F : Truetype.Font; Size : Positive)
-     with Global => (Fallback.State, Truetype.Identity.Addresses),
+     with Global => (Fallback.State, Font_Buffers.State),
           Post   => Text_Metrics.Size (T) = Size;
 
    --  F must be the font T was prepared from.  The glyph for C (0 for

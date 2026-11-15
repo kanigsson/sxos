@@ -31,8 +31,10 @@ is
    type Span_Array is array (Positive range <>) of Span;
 
    --  Number of <item> and <itemref> tags: bounds for the arrays below.
-   function Count_Items (Doc : String) return Natural;
-   function Count_Itemrefs (Doc : String) return Natural;
+   function Count_Items (Doc : String) return Natural
+     with Post => Count_Items'Result <= Doc'Length;
+   function Count_Itemrefs (Doc : String) return Natural
+     with Post => Count_Itemrefs'Result <= Doc'Length;
 
    --  The <manifest>'s items, in document order.
    procedure Read_Manifest
@@ -67,5 +69,6 @@ is
       Path : out String;
       Last : out Natural;
       Ok   : out Boolean)
-     with Pre => Path'First = 1 and then Path'Last < Natural'Last;
+     with Pre => Path'First = 1 and then Path'Last < Natural'Last,
+          Post => Last <= Path'Length;
 end Opf;

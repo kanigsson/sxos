@@ -1,5 +1,8 @@
 with Mono_Frame;
 with Truetype;
+with Font_Buffers;
+with Truetype.Identity;
+with Truetype.Raster;
 
 --  Rendered glyphs, kept as 1 bpp bitmaps (or 2 bpp for grey text) so that
 --  each glyph of each size is rasterised from its outline once rather than
@@ -8,7 +11,7 @@ with Truetype;
 --  far dearer than copying its bits (the Library, drawn without a cache,
 --  took 110 ms on the device for some 300 glyphs).
 --
---  Entries are keyed by face, glyph, size, gain and depth.  The cache holds
+--  Entries are keyed by face, glyph, size, gain, threshold and depth.  The cache holds
 --  four faces (the interface's, the reading face, the Fallback face and the
 --  code face); a fifth one, or a full pool, drops everything.  The pool and
 --  the table are on the heap (PSRAM on the device).  Not reentrant, like Truetype.Raster.
@@ -31,7 +34,8 @@ is
       Baseline  : Integer;
       Black     : Boolean;
       Adv       : out Natural)
-     with Global => (In_Out => State);
+     with Global => (In_Out => (State, Truetype.Raster.State),
+                     Input => Font_Buffers.State);
 
    --  Grey text: coverage (0 .. 15) below Light_Min is white, from
    --  Light_Min light grey, from Dark_Min dark grey, from Black_Min black.
@@ -52,7 +56,8 @@ is
       X        : Integer;
       Baseline : Integer;
       Adv      : out Natural)
-     with Global => (In_Out => State);
+     with Global => (In_Out => (State, Truetype.Raster.State),
+                     Input => Font_Buffers.State);
 
    --  Drop every glyph.  Call before freeing a face's data: a new face
    --  loaded at the same address must not find the old one's glyphs.

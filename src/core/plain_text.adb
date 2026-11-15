@@ -86,9 +86,11 @@ is
          return (if Input'Last - Input'First < Natural'Last
                  then Input'Last - Input'First + 1 else Natural'Last);
       end if;
-      for B of Input loop
+      for I in Input'Range loop
+         pragma Loop_Invariant
+           (Long_Long_Integer (N) <= 3 * (Long_Long_Integer (I) - Long_Long_Integer (Input'First)));
          exit when N > Natural'Last - 3;
-         N := N + UTF8.Encoded_Length (Decode_1252 (B));
+         N := N + UTF8.Encoded_Length (Decode_1252 (Input (I)));
       end loop;
       return N;
    end Output_Bound;

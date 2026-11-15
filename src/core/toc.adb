@@ -12,6 +12,8 @@ is
       end if;
       loop
          pragma Loop_Variant (Increases => Pos);
+         pragma Loop_Invariant (Pos >= Doc'First);
+         pragma Loop_Invariant (N <= Pos - Doc'First and then N <= Doc'Length);
          Next_Tag (Doc, Pos, Tag, Found);
          exit when not Found;
          if Is_Start (Doc, Tag, (if Is_Nav then "a" else "content"))

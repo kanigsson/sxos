@@ -30,13 +30,13 @@ is
      with Post => (if Ok then Ok'Old and then At_Off < Max_Data)
    is
    begin
-      if not Ok or else F.Data = null or else At_Off >= Max_Data
-        or else At_Off not in F.Data'Range
+      if not Ok or else At_Off >= Max_Data
+        or else not Font_Buffers.Contains (F.Data, At_Off)
       then
          Ok := False;
          V := 0;
       else
-         V := F.Data (At_Off);
+         V := Font_Buffers.Element (F.Data, At_Off);
       end if;
    end U8;
 
@@ -280,23 +280,23 @@ is
       S          : Integer;
    begin
       F := (Data => Data, others => <>);
-      --  A file of Max_Data bytes or more is refused outright; see the
-      --  declaration of Max_Data.
-      Ok := Data /= null and then Data'Length >= 12
-        and then Data'Last < Max_Data;
+      --  Font_Buffers bounds every valid buffer below Max_Data. A released
+      --  handle or a short header is rejected before any byte is read.
+      Ok := Font_Buffers.Valid (Data) and then Font_Buffers.Length (Data) >= 12
+        and then Font_Buffers.Last (Data) < Max_Data;
       if not Ok then
          return;
       end if;
 
       --  sfntVersion: 0x00010000 (TrueType outlines) or 'true'.  An OpenType
       --  'OTTO' file holds CFF outlines, which this reader does not decode.
-      U32 (F, Data'First, Tag, Ok);
+      U32 (F, Font_Buffers.First (Data), Tag, Ok);
       if not Ok or else (Tag /= 16#0001_0000# and Tag /= 16#7472_7565#) then
          Ok := False;
          return;
       end if;
 
-      U16 (F, Data'First + 4, N_Tables, Ok);
+      U16 (F, Font_Buffers.First (Data) + 4, N_Tables, Ok);
       if not Ok then
          return;
       end if;
@@ -308,7 +308,7 @@ is
             Off, Len : Unsigned_32;
             T        : Table;
          begin
-            Rec := Data'First + 12 + I * 16;
+            Rec := Font_Buffers.First (Data) + 12 + I * 16;
             U32 (F, Rec, Tag, Ok);
             U32 (F, Rec + 8, Off, Ok);
             U32 (F, Rec + 12, Len, Ok);
@@ -317,13 +317,14 @@ is
             --  Reject a table that does not lie wholly inside the data before
             --  it is ever indexed.  Compared in the file's own 32-bit type, so
             --  that neither field can overflow on the way.
-            if Off > Unsigned_32 (Data'Length)
-              or else Len > Unsigned_32 (Data'Length) - Off
+            if Off > Unsigned_32 (Font_Buffers.Length (Data))
+              or else Len > Unsigned_32 (Font_Buffers.Length (Data)) - Off
             then
                Ok := False;
                exit;
             end if;
-            T := (Offset => Data'First + Natural (Off), Length => Natural (Len));
+            T := (Offset => Font_Buffers.First (Data) + Natural (Off),
+                  Length => Natural (Len));
 
             case Tag is
                when 16#68656164# => F.Head := T;   --  head
@@ -390,12 +391,13 @@ is
    procedure Open_Cmap (Data : Data_Ref; F : out Font; Ok : out Boolean) is
    begin
       F := (Data => Data, others => <>);
-      Ok := Data /= null and then Data'Length >= 4
-        and then Data'Last < Max_Data;
+      Ok := Font_Buffers.Valid (Data) and then Font_Buffers.Length (Data) >= 4
+        and then Font_Buffers.Last (Data) < Max_Data;
       if not Ok then
          return;
       end if;
-      F.Cmap := (Offset => Data'First, Length => Data'Length);
+      F.Cmap := (Offset => Font_Buffers.First (Data),
+                 Length => Font_Buffers.Length (Data));
       --  Unknown here: let the cmap name any glyph.
       F.N_Glyphs := U16_Value'Last;
       Select_Cmap (F, Ok);
@@ -1626,6 +1628,9 @@ is
          PA, PB : Natural;
       begin
          for Guard in 1 .. 16 loop
+            --  Keep the legacy-table offset bounded across iterations.
+            --  This also avoids expanding all sixteen table walks for proof.
+            pragma Loop_Invariant (P < Max_Data);
             Next_Legacy (F, P, NP);
             exit when P = 0;
             Ok := True;

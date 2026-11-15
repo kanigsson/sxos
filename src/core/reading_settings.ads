@@ -40,7 +40,8 @@ is
 
    --  The face whose hash is H, or 0.
    function Find_Face (L : Font_Catalog.List; H : Unsigned_32)
-     return Font_Catalog.Count_Type;
+     return Font_Catalog.Count_Type
+     with Post => Find_Face'Result <= L.Count;
 
    --  (size, face hash, 1 if grey else 0, 0)
    function To_Payload (V : Values) return Store_Record.Payload;

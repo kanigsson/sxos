@@ -374,7 +374,7 @@ begin
          end if;
          declare
             Fb_Font : Truetype.Font;
-            Fb_Data : Bytes.Byte_Array_Access;
+            Fb_Data : Truetype.Data_Ref;
             Fb_Face : Font_Catalog.Count_Type := 0;
          begin
             Fonts.Choose_Fallback

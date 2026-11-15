@@ -1,4 +1,3 @@
-with Bytes;
 with Mono_Frame;
 
 --  A book's image on the screen: a binary greyscale PGM (P5, one byte a
@@ -13,7 +12,7 @@ is
    --  The size Data says it has, and where its pixels start; Ok is False
    --  when Data is not such a PGM, or is shorter than its pixels.
    procedure Header
-     (Data   : Bytes.Byte_Array;
+     (Data   : String;
       W, H   : out Natural;
       Pixels : out Natural;
       Ok     : out Boolean);
@@ -25,7 +24,7 @@ is
      (Fr     : in out Mono_Frame.Frame;
       Masks  : in out Mono_Frame.Grey_Masks;
       Grey   : Boolean;
-      Data   : Bytes.Byte_Array;
+      Data   : String;
       Left, Width, Top, Max_H : Natural;
       Ok     : out Boolean);
 

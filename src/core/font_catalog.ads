@@ -42,7 +42,9 @@ is
    procedure Sort (L : in out List);
 
    function File_Name (L : List; I : Index) return String
-     with Pre => I <= L.Count;
+     with Pre => I <= L.Count,
+          Post => File_Name'Result'First = 1
+            and then File_Name'Result'Last <= Max_Name;
 
    --  For the settings screen: the name without ".ttf" and "-Regular".
    function Display_Name (L : List; I : Index) return String
@@ -51,9 +53,11 @@ is
                   and then Display_Name'Result'Last <= Max_Name;
 
    --  The face whose file is named Name (ASCII case-insensitive), or 0.
-   function Find (L : List; Name : String) return Count_Type;
+   function Find (L : List; Name : String) return Count_Type
+     with Post => Find'Result <= L.Count;
 
    --  Preferred_Default if present, else 1; 0 for an empty list.
-   function Default (L : List) return Count_Type;
+   function Default (L : List) return Count_Type
+     with Post => Default'Result <= L.Count;
 
 end Font_Catalog;

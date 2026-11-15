@@ -77,7 +77,9 @@ is
       return Result;
    end Language;
 
-   function Count_Tags (Doc : String; Name : String) return Natural is
+   function Count_Tags (Doc : String; Name : String) return Natural
+     with Post => Count_Tags'Result <= Doc'Length
+   is
       Pos   : Positive := (if Doc'Length > 0 then Doc'First else 1);
       Tag   : Span;
       Found : Boolean;
@@ -88,6 +90,8 @@ is
       end if;
       loop
          pragma Loop_Variant (Increases => Pos);
+         pragma Loop_Invariant (Pos >= Doc'First);
+         pragma Loop_Invariant (N <= Pos - Doc'First and then N <= Doc'Length);
          Next_Tag (Doc, Pos, Tag, Found);
          exit when not Found;
          if Is_Start (Doc, Tag, Name) and then N < Natural'Last then

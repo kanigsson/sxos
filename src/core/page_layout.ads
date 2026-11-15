@@ -1,4 +1,5 @@
 with Hyphenation;
+with Hyphenation.Storage;
 with Text_Metrics;
 with Truetype;
 with UTF8;
@@ -55,7 +56,7 @@ is
       --  glyphs drawn at Code_Size (Use_Code_Face).
       Code_Size   : Positive range 1 .. Max_Size := 1;
       Code_Adv    : Positive_Px := 1;
-      Hyph        : Hyphenation.Trie_Ref := null;   --  none: no patterns
+      Hyph        : Hyphenation.Storage.Handle := Hyphenation.Storage.No_Patterns;   --  none: no patterns
    end record;
 
    --  What a paragraph is (Xhtml_Text's marks): a heading is set like any
@@ -219,7 +220,8 @@ is
       Complete : out Boolean)
      with Pre  => Text'First = 1 and then Text'Last < Positive'Last
                   and then Starts'First = 1 and then Starts'Length > 0,
-          Post => Count <= Starts'Last;
+          Post => Count <= Starts'Last
+                  and then (for all I in 1 .. Count => Starts (I) <= Text'Last);
 
    --  The page (1 .. Count) that contains byte Offset.
    function Page_Of

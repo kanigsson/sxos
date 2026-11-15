@@ -13,21 +13,21 @@ bare-metal Ada on the ESP32-S3, no ESP-IDF, no Wi-Fi. What comes next is in
   device. Western scripts (Latin, Greek, Cyrillic) and Korean (Hangul;
   Hanja only with a face that has them); a character the face lacks comes
   from a fallback face.
-- **Navigation:** open a book from the Library; return from the Reader to the
-  Library. The last position per book survives power-off.
+- **Navigation:** open a book from the Library, jump to a contents entry or
+  return to the Library. The last position per book survives power-off.
 - **Settings:** one screen, reachable from both Library and Reader: reading
   face and size; persisted.
 - **Hyphenation** with Liang patterns from the card, per-chapter language.
 - **Battery indicator** on every screen.
 - **Sleep and off** on the power button.
 
-Not supported: Wi-Fi, Chinese and Japanese, bold/italic, TOC navigation, frontlight
+Not supported: Wi-Fi, Chinese and Japanese, bold/italic, frontlight
 control.
 
 ## Constraints
 
-- As much Ada as possible. Data-transforming code is written in **SPARK**
-  (`SPARK_Mode => On`) and proved free of run-time errors (silver).
+- Data-transforming code targets **SPARK silver**. The firmware keeps
+  run-time checks enabled for reader features with outstanding proofs.
 - The text engine (`Glyphs`, `Truetype`, `Truetype.Raster`, `Text_Raster`) is
   **copied into sxos** from `../epd_common` and owned here; sxos may diverge.
   The runtime and HAL still come from `../ada_esp32s3`.
@@ -36,17 +36,17 @@ control.
 ## Architecture
 
 ```
- Main (device; glue: poll buttons/touch -> screen logic -> redraw, sleep)
+ Main (device) -> Application (portable SPARK, initialization and polling)
    |
    +-- Screens       SPARK  Library_View, Reader_View, Settings_View,
    |                        Sleep_View, Status_Bar; Shelf (book list)
-   +-- Reader        Ada    the open book: chapters, page table, position
+   +-- Reader        SPARK  the open book: chapters, page table, position
    +-- Layout        SPARK  Page_Layout (wrap, paginate), Text_Metrics,
    |                        Hyphenation, Language_Guess
    +-- Book sources  SPARK  Plain_Text (TXT) | EPUB: Zip (directory only),
    |                        Opf (spine), Xml_Scan, Xhtml_Text; Deflate over
    |                        Inflate.Raw (vendor/spark-world); Book_Source
-   |                        (not SPARK) loads chapters into PSRAM
+   |                        loads chapters into PSRAM
    +-- FAT32         SPARK  Fat32, Card_Scan: boot sector / dir entries /
    |                        LFN / cluster chains over caller-supplied
    |                        sectors (no I/O inside)
@@ -56,9 +56,10 @@ control.
    +-- Store         SPARK  Store_Log (generic over flash ops), Store_Record,
    |                        Reading_Settings
    |
- hardware (plain Ada, src/device)
-   X4_Display (UC8279: full, clean, fast refresh), X4_Touch (GT911),
-   Card (SDMMC blocks), Gauge (CW2017 @ 0x63, I2C0), Int_Flash, Power
+ portable protocols (src/core)
+   X4_Display (UC8279), X4_Touch (GT911), Card, Gauge, Int_Flash, Power
+ hardware access (Ada bodies in src/device)
+   Display_IO, Touch_IO, Card_IO, Gauge_IO, Flash_IO, Power_IO, Application_IO
 ```
 
 **Host preview.** Everything in `src/core` compiles natively. A host harness
@@ -287,7 +288,7 @@ Sleep and wake confirmed on the device:
   folder is a `Shelf` entry `Name/`, its books `Name/File`;
   `Shelf.Select_Folder` makes the list the Library shows (in `/Books` its
   folders and books; in a folder an up entry, `Up_Name`, and its books),
-  and Main keeps the whole scan in `App_State.All_Books`. A book reopened at
+  and `Application` keeps the whole scan separately from the visible list. A book reopened at
   boot opens its folder first.
 - **Library:** already sorted (case-insensitive) and paged; the footer now
   has ◀ / ▶ page arrows either side of the page number

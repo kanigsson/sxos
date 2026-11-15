@@ -6,8 +6,9 @@ package Bytes
   with SPARK_Mode => On
 is
    subtype Byte is Interfaces.Unsigned_8;
-   type Byte_Array is array (Natural range <>) of Byte;
+   type Byte_Array is array (Natural range <>) of Byte
+     with Default_Component_Value => 0;
 
    --  Buffers allocated at run time (the heap is in PSRAM on the device).
-   type Byte_Array_Access is access all Byte_Array;
+   type Byte_Array_Access is access Byte_Array;
 end Bytes;

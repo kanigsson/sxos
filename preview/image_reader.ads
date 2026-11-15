@@ -1,3 +1,4 @@
+pragma SPARK_Mode (On);
 with Image_Books;
 with Image_FS;
 with Image_Hyphens;

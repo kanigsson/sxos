@@ -71,7 +71,8 @@ is
                   and then Start <= Text'Last
                   and then Text_Metrics.Size (T) <= Page_Layout.Max_Size
                   and then Title'Last < Positive'Last - 3,
-          Post => Image_Count <= Max_Images;
+          Post => Image_Count <= Max_Images
+                  and then (for all K in 1 .. Image_Count => Images (K).Last <= Text'Last);
 
    --  A page with only Message on it (a chapter that could not be read).
    procedure Draw_Message
