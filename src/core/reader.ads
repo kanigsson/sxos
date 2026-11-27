@@ -48,6 +48,10 @@ package Reader is
 
    procedure Close;
 
+   --  Set code blocks in C (a monospaced face), for the books opened from
+   --  now on; without a call, they are set in the reading face.
+   procedure Set_Code_Face (C : Truetype.Font);
+
    function Is_Open return Boolean;
 
    --  Turn the page; Moved is False at either end of the book.

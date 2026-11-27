@@ -1,6 +1,7 @@
 --  The reading text of an (X)HTML chapter: paragraphs separated by
 --  Paragraph_Break, markup removed, entities decoded, runs of white space
---  collapsed to one space.  Block elements (p, div, headings, list items,
+--  collapsed to one space (except in pre, see Code_Mark).  Headings and
+--  code blocks start with a mark (Heading_Mark, Code_Mark).  Block elements (p, div, headings, list items,
 --  ...) and <br> end a paragraph; empty paragraphs are dropped.  The
 --  contents of head, script, style and svg are skipped.  CSS is ignored,
 --  and so are images.  Soft hyphens (U+00AD) are kept: they are where
@@ -11,6 +12,16 @@ package Xhtml_Text
   with SPARK_Mode => On
 is
    Paragraph_Break : constant Character := ASCII.LF;
+
+   --  A paragraph may start with a mark saying what it is (the layout sets
+   --  it apart, and does not draw the mark): a heading (h1 .. h6), or a
+   --  code block (pre).  A code block is one paragraph whose lines are
+   --  separated by Code_Break; its spaces are kept as they are, not
+   --  collapsed.  The marks never occur in other text: Convert drops
+   --  control characters.
+   Heading_Mark : constant Character := ASCII.DC1;
+   Code_Mark    : constant Character := ASCII.DC2;
+   Code_Break   : constant Character := ASCII.VT;
 
    --  An element's id (or an <a>'s name) and where in the text its
    --  content starts: the target of a link "chapter.xhtml#Id".  The id is

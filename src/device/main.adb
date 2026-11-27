@@ -142,6 +142,7 @@ procedure Main is
      (Integer (To_Duration (Clock - T) * 1000.0));
 
    package Fonts is new Font_Loader (FS, Scan.Fonts_Folder);
+   package Code_Fonts is new Font_Loader (FS, Scan.Code_Fonts_Folder);
 
    function Heap_Free return Interfaces.C.size_t
      with Import, Convention => C, External_Name => "__bare_heap_free_bytes";
@@ -904,6 +905,32 @@ begin
          delay until Clock + Seconds (60);
       end loop;
    end if;
+
+   --  The face for code blocks (a monospaced one in /Fonts/Code), loaded
+   --  once; without it, code is set in the reading face.
+   declare
+      Code_Faces : Font_Catalog.List;
+      Code_Font  : Truetype.Font;
+      Code_Ok    : Boolean;
+      Code_Scan  : Scan.Scan_Status;
+   begin
+      Scan.Scan_Code_Fonts (Volume, Code_Faces, Code_Scan);
+      if Font_Catalog.Default (Code_Faces) /= 0 then
+         Code_Fonts.Load
+           (Volume, Code_Faces, Font_Catalog.Default (Code_Faces),
+            Code_Font, Code_Ok);
+         if Code_Ok then
+            Card_Reader.Set_Code_Face (Code_Font);
+         end if;
+         Put_Line ("[card] code face: "
+                   & Font_Catalog.File_Name
+                       (Code_Faces, Font_Catalog.Default (Code_Faces))
+                   & (if Code_Ok then "" else " (NOT loaded)"));
+      else
+         Put_Line ("[card] no code face in /"
+                   & Scan.Code_Fonts_Folder & ": " & Code_Scan'Image);
+      end if;
+   end;
 
    declare
       Saved : Store_Record.Payload;

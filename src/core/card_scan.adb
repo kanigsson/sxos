@@ -81,8 +81,9 @@ is
       Status := (if Walk_Ok then OK else Read_Error);
    end Scan_Books;
 
-   procedure Scan_Fonts
-     (V : in out FS.Volume; C : out Font_Catalog.List; Status : out Scan_Status)
+   procedure Scan_Faces
+     (V : in out FS.Volume; Folder : String;
+      C : out Font_Catalog.List; Status : out Scan_Status)
    is
       Dir   : FS.File;
       Found : Boolean;
@@ -100,7 +101,7 @@ is
       procedure Walk is new FS.Iterate (Add);
    begin
       Font_Catalog.Clear (Faces);
-      FS.Open (V, Fonts_Folder, Dir, Found);
+      FS.Open (V, Folder, Dir, Found);
       if not Found or else not FS.Is_Directory (Dir) then
          C := Faces;
          Status := No_Folder;
@@ -110,6 +111,20 @@ is
       Font_Catalog.Sort (Faces);
       C := Faces;
       Status := (if Walk_Ok then OK else Read_Error);
+   end Scan_Faces;
+
+   procedure Scan_Fonts
+     (V : in out FS.Volume; C : out Font_Catalog.List; Status : out Scan_Status)
+   is
+   begin
+      Scan_Faces (V, Fonts_Folder, C, Status);
    end Scan_Fonts;
+
+   procedure Scan_Code_Fonts
+     (V : in out FS.Volume; C : out Font_Catalog.List; Status : out Scan_Status)
+   is
+   begin
+      Scan_Faces (V, Code_Fonts_Folder, C, Status);
+   end Scan_Code_Fonts;
 
 end Card_Scan;

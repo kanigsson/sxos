@@ -14,6 +14,9 @@ is
 
    Books_Folder : constant String := "Books";
    Fonts_Folder : constant String := "Fonts";
+   --  The face for code blocks (Page_Layout.Use_Code_Face), apart so that
+   --  it is never offered as a reading face.
+   Code_Fonts_Folder : constant String := "Fonts/Code";
    --  Hyphenation patterns (Hyphen_Loader); not scanned.
    Hyphenation_Folder : constant String := "Hyphenation";
 
@@ -26,6 +29,10 @@ is
 
    --  Regular .ttf faces, sorted.
    procedure Scan_Fonts
+     (V : in out FS.Volume; C : out Font_Catalog.List; Status : out Scan_Status);
+
+   --  The same in Code_Fonts_Folder.
+   procedure Scan_Code_Fonts
      (V : in out FS.Volume; C : out Font_Catalog.List; Status : out Scan_Status);
 
 end Card_Scan;

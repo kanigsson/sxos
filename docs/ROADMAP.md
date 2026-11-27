@@ -16,9 +16,9 @@ is in [`design.md`](design.md).
   "Chapter N" (the chapter's first line, which needs every chapter
   loaded); unlinked headings (`<span>` in a nav `<li>`) shown as
   headings.
-- **Headings.** `Xhtml_Text` flattens headings into plain paragraphs.
-  Keeping the fact that a paragraph is a heading would allow centring it
-  and adding space around it, with no new fonts.
+- **Headings, next steps.** Headings are set apart (bold by drawing twice,
+  space above, no indent; `design.md`). A larger size per heading level,
+  or a real bold face, would need a second metrics table.
 - **Bold and italic.** Style variants in `/Fonts` are already recognised by
   name. This needs `<em>`/`<strong>` kept through `Xhtml_Text`, and a
   `Glyph_Cache` that holds more than two faces.

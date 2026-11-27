@@ -20,8 +20,8 @@ is
    type Pool_Access is access Byte_Array;
 
    --  The faces with glyphs in the cache: the interface face, the reading
-   --  face and the fallback face, drawn on the same screen.
-   Max_Fonts : constant := 3;
+   --  face, the fallback face and the code face, drawn on the same screen.
+   Max_Fonts : constant := 4;
    subtype Font_Slot is Positive range 1 .. Max_Fonts;
 
    type Entry_Type is record

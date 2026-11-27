@@ -18,6 +18,8 @@ package body Reader is
    Book    : Books.Book;
    Opened  : Boolean := False;
    Font    : Truetype.Font;
+   Code_Font : Truetype.Font;
+   Has_Code  : Boolean := False;
    --  On the heap: the kerning tables make it large.
    type Metrics_Access is access Text_Metrics.Table;
    Metrics_Ref : constant Metrics_Access := new Text_Metrics.Table;
@@ -138,6 +140,9 @@ package body Reader is
       Text_Metrics.Prepare (Metrics, F, Size);
       Geo := Page_Layout.Make
         (Metrics, F, Reader_View.Col_Width, Reader_View.Area_Height);
+      if Has_Code then
+         Page_Layout.Use_Code_Face (Geo, Code_Font);
+      end if;
 
       if At_Pos.Chapter in 1 .. Books.Chapter_Count (Book) then
          Seek (V, At_Pos.Chapter, 1, Found);
@@ -166,6 +171,12 @@ package body Reader is
    end Close;
 
    function Is_Open return Boolean is (Opened);
+
+   procedure Set_Code_Face (C : Truetype.Font) is
+   begin
+      Code_Font := C;
+      Has_Code := True;
+   end Set_Code_Face;
 
    procedure Next_Page (V : in out FS.Volume; Moved : out Boolean) is
       Was_Chapter : constant Natural := Current;
@@ -313,7 +324,8 @@ package body Reader is
       Mono_Frame.Clear (Masks);
       if Pages > 0 then
          Reader_View.Draw_Page
-           (Fr, Masks, Grey and not Menu, UI, Font, Metrics, Geo,
+           (Fr, Masks, Grey and not Menu, UI, Font,
+            (if Has_Code then Code_Font else Font), Metrics, Geo,
             Books.Text (Book) (1 .. Text_Last),
             Starts (Shown), Work.all, Title, Batt, Shown, Pages);
       elsif Loaded /= Books.OK then

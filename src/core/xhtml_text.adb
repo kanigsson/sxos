@@ -287,6 +287,12 @@ is
       "header    ", "footer    ", "aside     ", "figure    ", "center    ",
       "blockquote", "section   ", "article   ", "figcaption", "caption   ");
 
+   Headings : constant Element_Names :=
+     ("h1        ", "h2        ", "h3        ", "h4        ", "h5        ",
+      "h6        ");
+
+   Pre : constant Element_Names := (1 => "pre       ");
+
    --  Elements whose content is not reading text.
    Skipped : constant Element_Names :=
      ("head      ", "script    ", "style     ", "svg       ");
@@ -344,6 +350,11 @@ is
       Pending_Space : Boolean := False;
       Pending_Break : Boolean := False;
       Skip_Depth    : Natural := 0;   --  nesting inside skipped elements
+      --  The mark the next paragraph starts with (NUL: none), and inside
+      --  pre: how deep, and the line breaks owed before its next text.
+      Pending_Mark  : Character := ASCII.NUL;
+      Pre_Depth     : Natural := 0;
+      Pending_Lines : Natural := 0;
       Code          : UTF8.Code_Point;
       Next          : Positive;
       Ok            : Boolean;
@@ -364,8 +375,28 @@ is
                Output (Last) := ' ';
             end if;
          end if;
+         --  A paragraph's mark, at its start.
+         if Pending_Mark /= ASCII.NUL and then Last < Output'Last
+           and then (Last = 0 or else Output (Last) = Paragraph_Break)
+         then
+            Last := Last + 1;
+            Output (Last) := Pending_Mark;
+         end if;
+         --  Line breaks inside a code block, but none before its first line.
+         if Pre_Depth > 0 and then Last > 0
+           and then Output (Last) /= Code_Mark
+         then
+            while Pending_Lines > 0 and then Last < Output'Last loop
+               pragma Loop_Variant (Decreases => Pending_Lines);
+               Last := Last + 1;
+               Output (Last) := Code_Break;
+               Pending_Lines := Pending_Lines - 1;
+            end loop;
+         end if;
          Pending_Break := False;
          Pending_Space := False;
+         Pending_Mark := ASCII.NUL;
+         Pending_Lines := 0;
       end Emit_Separator;
 
    begin
@@ -414,14 +445,50 @@ is
                end if;
             elsif Is_One_Of (Input, Name, Blocks) then
                Pending_Break := True;
+               Pending_Lines := 0;
+               Pending_Mark := ASCII.NUL;
+               if Is_One_Of (Input, Name, Pre) then
+                  if Closing then
+                     if Pre_Depth > 0 then
+                        Pre_Depth := Pre_Depth - 1;
+                     end if;
+                  elsif not Self_Closing (Input, Tag)
+                    and then Pre_Depth < Natural'Last
+                  then
+                     Pre_Depth := Pre_Depth + 1;
+                     Pending_Mark := Code_Mark;
+                  end if;
+               elsif not Closing and then Is_One_Of (Input, Name, Headings)
+               then
+                  Pending_Mark := Heading_Mark;
+               end if;
             end if;
             --  Next_Tag moved P past the tag.
             exit when P = Positive'Last;
          elsif Skip_Depth > 0 then
             exit when P = Input'Last;
             P := P + 1;
+         elsif Pre_Depth > 0 and then Is_Space (Input (P)) then
+            --  In a code block: every space kept, every line break owed.
+            if Input (P) = ASCII.LF then
+               if Pending_Lines < Natural'Last then
+                  Pending_Lines := Pending_Lines + 1;
+               end if;
+            elsif Input (P) /= ASCII.CR then
+               Emit_Separator;
+               if Last < Output'Last then
+                  Last := Last + 1;
+                  Output (Last) := ' ';
+               end if;
+            end if;
+            exit when P = Input'Last;
+            P := P + 1;
          elsif Is_Space (Input (P)) then
             Pending_Space := True;
+            exit when P = Input'Last;
+            P := P + 1;
+         elsif Input (P) < ' ' then
+            --  Other control characters: never text, and never a mark.
             exit when P = Input'Last;
             P := P + 1;
          elsif Input (P) = '&' then
@@ -469,8 +536,8 @@ is
             end;
          end if;
       end loop;
-      --  No trailing space.
-      if Last > 0 and then Output (Last) = ' ' then
+      --  No trailing space (a code block's are its own).
+      if Last > 0 and then Output (Last) = ' ' and then Pre_Depth = 0 then
          Last := Last - 1;
       end if;
 
@@ -485,7 +552,9 @@ is
             O : Positive := Anchors (K).Offset;
          begin
             while O <= Last
-              and then (Output (O) = Paragraph_Break or else Output (O) = ' ')
+              and then (Output (O) = Paragraph_Break or else Output (O) = ' '
+                        or else Output (O) = Heading_Mark
+                        or else Output (O) = Code_Mark)
             loop
                pragma Loop_Invariant (O <= Last);
                O := O + 1;

@@ -1,4 +1,5 @@
 with Glyph_Cache;
+with Interfaces;
 with Text_Raster;
 with UTF8;
 
@@ -91,25 +92,30 @@ is
       --  glyph (Adv) is unused on purpose: the pen follows T's advances,
       --  which are what the line was measured with, so a line is drawn
       --  exactly as wide as it was set.
+      Bold    : constant Boolean := Page_Layout."=" (L.Kind, Page_Layout.Heading);
+
       procedure Glyph_At (Fc : Truetype.Font; Id : Natural; Pen : Integer) is
          Adv : Natural;
          pragma Warnings
            (GNATprove, Off, """Adv"" is set by ""Draw*"" but not used*",
             Reason => "the pen follows the layout's advances, not the cache's");
       begin
-         if Grey then
-            Glyph_Cache.Draw_Grey
-              (Fr, Masks, Fc, Id, Size, Gain, Pen, Baseline, Adv);
-         else
-            Glyph_Cache.Draw
-              (Fr, Fc, Id, Size, Gain, Text_Raster.Ink_Threshold,
-               Pen, Baseline, True, Adv);
-         end if;
+         for Shift in 0 .. (if Bold then 1 else 0) loop
+            if Grey then
+               Glyph_Cache.Draw_Grey
+                 (Fr, Masks, Fc, Id, Size, Gain, Pen + Shift, Baseline, Adv);
+            else
+               Glyph_Cache.Draw
+                 (Fr, Fc, Id, Size, Gain, Text_Raster.Ink_Threshold,
+                  Pen + Shift, Baseline, True, Adv);
+            end if;
+         end loop;
          pragma Warnings
            (GNATprove, On, """Adv"" is set by ""Draw*"" but not used*");
       end Glyph_At;
    begin
-      if Justify and then not L.Para_End and then L.Spaces > 0
+      if Justify and then not L.Para_End and then not Bold
+        and then L.Spaces > 0
         and then Budget > L.Width
       then
          Extra := Budget - L.Width;
@@ -181,12 +187,65 @@ is
       end if;
    end Draw_Footer;
 
+   --  A line of a code block: each character on its own cell, spaces
+   --  included, in Code_F at G.Code_Size.
+   procedure Draw_Code_Line
+     (Fr       : in out Mono_Frame.Frame;
+      Masks    : in out Mono_Frame.Grey_Masks;
+      Grey     : Boolean;
+      Code_F   : Truetype.Font;
+      G        : Page_Layout.Geometry;
+      Text     : String;
+      L        : Page_Layout.Line;
+      Baseline : Integer)
+     with Pre => Text'First = 1 and then Text'Last < Positive'Last
+                 and then L.Last <= Text'Last
+   is
+      Size : constant Positive := G.Code_Size;
+      Gain : constant Positive :=
+        (if Grey then Text_Raster.Grey_Gain_For (Size)
+         else Text_Raster.Gain_For (Size));
+      X    : Natural :=
+        Page_Layout.Add_Sat
+          (Margin_X, (if L.Indented then 2 * G.Code_Adv else 0));
+      P    : Positive := L.First;
+      C    : UTF8.Code_Point;
+      Gl   : Natural;
+      Adv  : Natural;
+      pragma Warnings
+        (GNATprove, Off, """Adv"" is set by ""Draw*"" but not used*",
+         Reason => "code is set on the layout's cells, not the glyph's");
+   begin
+      while P <= L.Last loop
+         pragma Loop_Invariant (P >= L.First);
+         pragma Loop_Variant (Increases => P);
+         UTF8.Next_Code (Text, P, C);
+         if C /= Character'Pos (' ') then
+            Gl := Truetype.Glyph_Index (Code_F, Interfaces.Unsigned_32 (C));
+            if Gl /= 0 then
+               if Grey then
+                  Glyph_Cache.Draw_Grey
+                    (Fr, Masks, Code_F, Gl, Size, Gain, X, Baseline, Adv);
+               else
+                  Glyph_Cache.Draw
+                    (Fr, Code_F, Gl, Size, Gain, Text_Raster.Ink_Threshold,
+                     X, Baseline, True, Adv);
+               end if;
+            end if;
+         end if;
+         X := Page_Layout.Add_Sat (X, G.Code_Adv);
+      end loop;
+      pragma Warnings
+        (GNATprove, On, """Adv"" is set by ""Draw*"" but not used*");
+   end Draw_Code_Line;
+
    procedure Draw_Page
      (Fr    : out Mono_Frame.Frame;
       Masks : out Mono_Frame.Grey_Masks;
       Grey  : Boolean;
       UI    : Truetype.Font;
       F     : Truetype.Font;
+      Code_F : Truetype.Font;
       T     : Text_Metrics.Table;
       G     : Page_Layout.Geometry;
       Text  : String;
@@ -208,7 +267,13 @@ is
       Status_Bar.Draw (Fr, UI, Title, Batt);
       for I in 1 .. N loop
          L := W.Lines (I);
-         if L.Last <= Text'Last then
+         Y := Page_Layout.Add_Sat (Y, L.Gap_Before);
+         if L.Last > Text'Last then
+            null;
+         elsif Page_Layout."=" (L.Kind, Page_Layout.Code) then
+            Draw_Code_Line (Fr, Masks, Grey, Code_F, G, Text, L,
+                            Page_Layout.Add_Sat (Y, G.Ascent));
+         else
             Draw_Line (Fr, Masks, Grey, F, T, G, Text, L,
                        Page_Layout.Add_Sat (Y, G.Ascent));
          end if;

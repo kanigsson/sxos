@@ -34,12 +34,16 @@ is
    --  number it within the chapter.  With Grey, the book's text is anti-aliased: its
    --  grey pixels are marked in Masks (the rest of the screen is black and
    --  white); Masks is cleared either way.
+   --  Headings are drawn emboldened (each glyph twice, a pixel apart) and
+   --  not justified; code blocks in Code_F (F when there is no code face),
+   --  each character on its own cell of G.Code_Adv.
    procedure Draw_Page
      (Fr    : out Mono_Frame.Frame;
       Masks : out Mono_Frame.Grey_Masks;
       Grey  : Boolean;
       UI    : Truetype.Font;
       F     : Truetype.Font;
+      Code_F : Truetype.Font;
       T     : Text_Metrics.Table;
       G     : Page_Layout.Geometry;
       Text  : String;

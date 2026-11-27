@@ -1,5 +1,6 @@
 with Text_Raster;
 with UTF8;
+with Xhtml_Text;
 
 package body Page_Layout
   with SPARK_Mode => On
@@ -38,8 +39,119 @@ is
               Ascent      => Natural'Max (0, Asc + (LH - Asc - Desc) / 2),
               Indent      => Size * 3 / 2,
               Para_Gap    => LH / 4,
+              Head_Gap    => LH * 3 / 4,
+              Code_Size   => Size,
+              Code_Adv    =>
+                Natural'Max
+                  (1, Natural'Min (Max_Px, Text_Metrics.Advance
+                                     (T, F, Character'Pos ('0')))),
               Hyph        => null);
    end Make;
+
+   procedure Use_Code_Face (G : in out Geometry; C : Truetype.Font) is
+      Size : constant Positive := Positive'Max (1, G.Size * 85 / 100);
+   begin
+      G.Code_Size := Size;
+      G.Code_Adv :=
+        Natural'Max (1, Natural'Min (Max_Px, Text_Raster.Width (C, Size, "0")));
+   end Use_Code_Face;
+
+   Heading_Mark : Character renames Xhtml_Text.Heading_Mark;
+   Code_Mark    : Character renames Xhtml_Text.Code_Mark;
+   Code_Break   : Character renames Xhtml_Text.Code_Break;
+
+   --  Continuation lines of a code block start this many cells in.
+   Code_Hang : constant := 2;
+
+   --  A line of a code block starting at From, in the paragraph ending at
+   --  PE (its LF, or Text'Last + 1): up to the next Code_Break, or as many
+   --  cells as the column holds, then after the last space in it (other
+   --  than the indentation), if any.  A line that continues one too long
+   --  for the column (Cont) is Indented, by Code_Hang cells.
+   procedure Break_Code_Line
+     (G    : Geometry;
+      Text : String;
+      From : Positive;
+      PE   : Positive;
+      Cont : Boolean;
+      L    : out Line)
+     with Pre  => Text'First = 1 and then Text'Last < Positive'Last
+                  and then From <= PE and then PE <= Text'Last + 1,
+          Post => L.First = From and then L.Next > From
+                  and then L.Next <= Text'Last + 1
+                  and then L.Last <= Text'Last
+   is
+      All_Cells : constant Positive :=
+        Positive'Max (1, G.Col_Width / G.Code_Adv);
+      Cells : constant Positive :=
+        (if Cont and then All_Cells > 2 * Code_Hang
+         then All_Cells - Code_Hang else All_Cells);
+      Q     : Positive := From;
+      Q2    : Positive;
+      C     : UTF8.Code_Point;
+      N     : Natural := 0;
+      --  After the last space past the indentation: where the next line
+      --  would start, and the cells before it.
+      Seen_Text : Boolean := False;
+      Sp_Next   : Natural := 0;
+      Sp_Cells  : Natural := 0;
+   begin
+      L := (First      => From,
+            Last       => From - 1,
+            Next       => Positive'Min (From + 1, Text'Last + 1),
+            Width      => 0,
+            Spaces     => 0,
+            Indented   => Cont,
+            Para_End   => True,
+            Hyphen     => False,
+            Kind       => Code,
+            Gap_Before => 0);
+      while Q < PE loop
+         pragma Loop_Invariant (Q in From .. PE - 1 and then N <= Cells);
+         pragma Loop_Variant (Increases => Q);
+         if Text (Q) = Code_Break then
+            L.Last := Q - 1;
+            L.Next := Q + 1;
+            L.Para_End := False;
+            L.Width := N * G.Code_Adv;
+            return;
+         end if;
+         if N = Cells and then Q > From then
+            if Sp_Next in From + 1 .. Q then
+               L.Last := Sp_Next - 1;
+               L.Next := Sp_Next;
+               L.Width := Sp_Cells * G.Code_Adv;
+            else
+               L.Last := Q - 1;
+               L.Next := Q;
+               L.Width := N * G.Code_Adv;
+            end if;
+            L.Para_End := False;
+            return;
+         end if;
+         if Text (Q) = ' ' then
+            if Seen_Text then
+               Sp_Next := Q + 1;
+               Sp_Cells := N + 1;
+            end if;
+         else
+            Seen_Text := True;
+         end if;
+         Q2 := Q;
+         UTF8.Next_Code (Text, Q2, C);
+         if Q2 > PE then
+            Q2 := PE;
+         end if;
+         N := Natural'Min (Cells, N + 1);
+         Q := Positive'Max (Q2, Q + 1);
+      end loop;
+      L.Last := PE - 1;
+      L.Next := (if PE > Text'Last then Text'Last + 1 else PE + 1);
+      if L.Next <= From then
+         L.Next := Positive'Min (From + 1, Text'Last + 1);
+      end if;
+      L.Width := N * G.Code_Adv;
+   end Break_Code_Line;
 
    --  A code point after which a line may break inside a word: hyphen,
    --  hyphen (U+2010), en and em dash, zero-width space.
@@ -190,7 +302,9 @@ is
             Spaces   => 0,
             Indented => Indented,
             Para_End => True,
-            Hyphen   => False);
+            Hyphen   => False,
+            Kind     => Normal,
+            Gap_Before => 0);
 
       loop
          pragma Loop_Invariant (Q in From .. Text'Last + 1);
@@ -809,6 +923,10 @@ is
    is
       P      : Positive := Start;
       PS, PE : Positive;
+      Body_S : Positive;   --  the paragraph's first byte after its mark
+      Kind   : Para_Kind;
+      G_Para : Geometry;   --  G, or G without the indent for a heading
+      Gap    : Natural;
       Y      : Natural := 0;
       I, J   : Natural;
       Steps  : Natural;
@@ -838,14 +956,49 @@ is
             pragma Loop_Variant (Increases => PE);
             PE := PE + 1;
          end loop;
-         if not (W.Cached and then W.Para_First = PS) then
-            Set_Paragraph (T, F, G, Text, PS, PE, W);
+         --  What the paragraph is; its mark is not part of any line.
+         Kind := Normal;
+         Body_S := PS;
+         if PS < PE and then PS < Text'Last then
+            if Text (PS) = Heading_Mark then
+               Kind := Heading;
+               Body_S := PS + 1;
+            elsif Text (PS) = Code_Mark then
+               Kind := Code;
+               Body_S := PS + 1;
+            end if;
+         end if;
+         if P < Body_S then
+            P := Body_S;
+         end if;
+         G_Para := G;
+         if Kind = Heading then
+            G_Para.Indent := 0;
+         end if;
+
+         --  Space above a heading or a code block, unless it starts the
+         --  page; a heading's first line also needs a line after it on
+         --  the page, else the heading starts the next one.
+         Gap := 0;
+         if Kind /= Normal and then P = Body_S and then N > 0 then
+            Gap := Natural'Min (G.Head_Gap, G.Area_Height - G.Line_Height - Y);
+            if Kind = Heading
+              and then Y + Gap + 2 * G.Line_Height > G.Area_Height
+            then
+               exit;
+            end if;
+         end if;
+
+         if Kind /= Code
+           and then not (W.Cached and then W.Para_First = Body_S)
+         then
+            Set_Paragraph (T, F, G_Para, Text, Body_S, PE, W);
          end if;
 
          --  The chosen line starting at P, if P starts one.
          Chain := False;
          I := 0;
-         if W.Optimal then
+         if Kind /= Code and then W.Optimal then
             Steps := 0;
             while Steps <= W.Count loop
                pragma Loop_Invariant (I <= Max_Breaks);
@@ -876,22 +1029,33 @@ is
                      Next     => W.Brk (J).Next,
                      Width    => Diff (W.Brk (J).End_W, W.Brk (I).Start_W),
                      Spaces   => Diff (W.Brk (J).End_Sp, W.Brk (I).Start_Sp),
-                     Indented => I = 0,
+                     Indented => I = 0 and then Kind = Normal,
                      Para_End => J = W.Count,
-                     Hyphen   => W.Brk (J).Hyphen);
+                     Hyphen   => W.Brk (J).Hyphen,
+                     Kind     => Kind,
+                     Gap_Before => 0);
                I := J;
             else
                Chain := False;
                L.Next := P;
             end if;
-            if not (L.Next > P and then L.Next <= Text'Last + 1
-                    and then L.Last <= Text'Last)
+            if Kind = Code then
+               Break_Code_Line
+                 (G, Text, P, PE,
+                  P > Body_S and then Text (P - 1) /= Code_Break, L);
+            elsif not (L.Next > P and then L.Next <= Text'Last + 1
+                       and then L.Last <= Text'Last)
             then
                --  Greedily, when the paragraph could not be set as a whole
                --  or P does not start a line of its set.
                Chain := False;
-               Break_Line (T, F, G, Text, P, L);
+               Break_Line (T, F, G_Para, Text, P, L);
+               L.Kind := Kind;
+               L.Indented := L.Indented and then Kind = Normal;
             end if;
+            L.Gap_Before := Gap;
+            Y := Y + Gap;
+            Gap := 0;
             N := N + 1;
             Count := N;
             W.Lines (N) := L;

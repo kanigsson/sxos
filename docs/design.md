@@ -325,8 +325,8 @@ the settings survive a reboot.
   Reader menu's Settings button.
 - **Two faces:** the interface (Library, status bars, menu, page numbers)
   stays in the default face at fixed sizes; only the book's text uses the
-  reading face. `Glyph_Cache` keys entries by face and holds two faces; a
-  third drops everything. Replacing the reading face frees its buffer
+  reading face. `Glyph_Cache` keys entries by face and holds four (the
+  interface, reading, fallback and code faces); a fifth drops everything. Replacing the reading face frees its buffer
   (`Font_Loader.Free`) after `Glyph_Cache.Drop`, since a new face may land
   at the same address.
 - `Reading_Settings` stores (size, face hash) under
@@ -446,7 +446,15 @@ The rules below apply to any EPUB, not only the test books:
   empty paragraphs are dropped, white space is collapsed, the XML entities,
   Latin-1 and common typographic entities and numeric references are
   decoded, soft hyphens are dropped, and `head`/`script`/`style`/`svg` are
-  skipped. Headings come out as plain paragraphs (no emphasis yet).
+  skipped. Headings and code blocks start with a mark character
+  (`Heading_Mark`, `Code_Mark`); inside `<pre>` white space is kept, line
+  breaks becoming `Code_Break`. `Page_Layout` sets a heading without an
+  indent after `Head_Gap`, and keeps it with the line after it; it sets a
+  code block on a grid of `Code_Adv` cells (the `/Fonts/Code` face at 85 %
+  of the size, `Use_Code_Face`), breaking at `Code_Break` and, for a line
+  wider than the column, after its last space, the rest hanging two cells
+  in. `Reader_View` draws headings emboldened (each glyph twice, a pixel
+  apart) and unjustified, and code cell by cell in the code face.
   Element ids are kept as anchors for the table of contents.
 - **TXT** (`Plain_Text`): UTF-8, or Windows-1252 when not valid UTF-8; a BOM
   is dropped. Hard-wrapped text (blank lines, and short lines) has single

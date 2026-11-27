@@ -46,6 +46,8 @@ A FAT32 card with:
   Literata or Charis SIL. Only regular faces are offered; `DejaVuSerif.ttf`
   is the default when present. CFF-flavoured `.otf` files are not read.
   Without a usable font, the device shows an error in a built-in 5×7 font.
+- `/Fonts/Code` (optional) — a monospaced TrueType face for code blocks
+  (`<pre>`), e.g. DM Mono; without one, code is set in the reading face.
 - `/Hyphenation` (optional) — hyph-utf8 pattern files under their usual
   names (`hyph-en-us.pat.txt`, `hyph-de-1996.pat.txt`, ...).
 

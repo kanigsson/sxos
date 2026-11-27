@@ -114,6 +114,8 @@ begin
       declare
          use type Image_FS.Mount_Status;
          package Fonts is new Font_Loader (Image_FS, Image_Scan.Fonts_Folder);
+         package Code_Fonts is new
+           Font_Loader (Image_FS, Image_Scan.Code_Fonts_Folder);
          Status : Image_FS.Mount_Status;
          Scan   : Image_Scan.Scan_Status;
       begin
@@ -144,6 +146,24 @@ begin
             Fonts.Load (Volume, Faces, Read_Face, Read, Ok);
             Put_Line ("reading face: " & Font_Catalog.File_Name (Faces, Read_Face));
          end if;
+         --  The code face, from /Fonts/Code, as on the device.
+         declare
+            Code_Faces : Font_Catalog.List;
+            Code_Font  : Truetype.Font;
+            Code_Ok    : Boolean;
+         begin
+            Image_Scan.Scan_Code_Fonts (Volume, Code_Faces, Scan);
+            if Font_Catalog.Default (Code_Faces) /= 0 then
+               Code_Fonts.Load
+                 (Volume, Code_Faces, Font_Catalog.Default (Code_Faces),
+                  Code_Font, Code_Ok);
+               if Code_Ok then
+                  Image_Reader.Set_Code_Face (Code_Font);
+                  Put_Line ("code face: " & Font_Catalog.File_Name
+                              (Code_Faces, Font_Catalog.Default (Code_Faces)));
+               end if;
+            end if;
+         end;
          if Ok then
             declare
                Fb_Font : Truetype.Font;
