@@ -17,7 +17,10 @@ is
    --  Hyphenation patterns (Hyphen_Loader); not scanned.
    Hyphenation_Folder : constant String := "Hyphenation";
 
-   --  Readable books (Shelf.Is_Book_Name), sorted.  Subfolders are skipped.
+   --  Readable books (Shelf.Is_Book_Name), sorted, with one level of
+   --  folders: each folder of /Books as an entry "Name/", and its books as
+   --  "Name/File" (Shelf).  Deeper folders and hidden names ('.') are
+   --  skipped.
    procedure Scan_Books
      (V : in out FS.Volume; L : out Shelf.List; Status : out Scan_Status);
 

@@ -282,6 +282,13 @@ Confirmed on the device:
 
 Sleep and wake confirmed on the device:
 
+- **Folders:** `Card_Scan.Scan_Books` reads `/Books` and, in a second pass,
+  each folder in it (one level; names starting with `.` are skipped). A
+  folder is a `Shelf` entry `Name/`, its books `Name/File`;
+  `Shelf.Select_Folder` makes the list the Library shows (in `/Books` its
+  folders and books; in a folder an up entry, `Up_Name`, and its books),
+  and Main keeps the whole scan in `App_State.All_Books`. A book reopened at
+  boot opens its folder first.
 - **Library:** already sorted (case-insensitive) and paged; the footer now
   has ◀ / ▶ page arrows either side of the page number
   (`Library_View.Page_Step_At` / `Page_Target`).

@@ -9,6 +9,8 @@
 --
 --  With a card image, the environment variable PREVIEW_FACE names the
 --  reading face (a file in /Fonts); the default face is the interface face.
+--  PREVIEW_FOLDER names the folder of /Books the library shows (default:
+--  /Books itself).
 --  A fallback face is chosen as on the device (Font_Loader.Choose_Fallback);
 --  a CARD directory has none.
 --  PREVIEW_GREY=1 draws the reader's text in grey (anti-aliased), shown in
@@ -189,11 +191,20 @@ begin
       else
          Host_Card.Scan_Books (Argument (1), Books);
       end if;
-      Library_View.Draw
-        (Screen, Font, Books,
-         (if Argument_Count >= 4 then Natural'Value (Argument (4))
-          else (if Books.Count > 0 then 1 else 0)),
-         Batt);
+      declare
+         Folder : constant String :=
+           (if Ada.Environment_Variables.Exists ("PREVIEW_FOLDER")
+            then Ada.Environment_Variables.Value ("PREVIEW_FOLDER") else "");
+         View   : Shelf.List;
+      begin
+         Shelf.Select_Folder (Books, Folder, View);
+         Library_View.Draw
+           (Screen, Font, View,
+            (if Argument_Count >= 4 then Natural'Value (Argument (4))
+             else (if View.Count > 0 then 1 else 0)),
+            Batt,
+            Heading => (if Folder = "" then Library_View.Title else Folder));
+      end;
    elsif (Argument (2) = "reader" or else Argument (2) = "contents")
      and then Is_Image and then Argument_Count >= 4
    then

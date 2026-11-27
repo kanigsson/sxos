@@ -38,8 +38,10 @@ and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what could come next.
 
 A FAT32 card with:
 
-- `/Books` — `*.epub` and `*.txt` files. Encrypted (DRM) and ZIP64 EPUBs are
-  not supported.
+- `/Books` — `*.epub` and `*.txt` files, directly or in folders one level
+  down (`/Books/Papers/x.epub`). The Library lists the folders first; a
+  folder opens on tap, and its first row or the Home key goes back.
+  Encrypted (DRM) and ZIP64 EPUBs are not supported.
 - `/Fonts` — TrueType (`glyf`) fonts, e.g. DejaVu Serif, Noto Serif,
   Literata or Charis SIL. Only regular faces are offered; `DejaVuSerif.ttf`
   is the default when present. CFF-flavoured `.otf` files are not read.
@@ -52,7 +54,8 @@ A FAT32 card with:
 | Where | Input | Action |
 |---|---|---|
 | Library | Left / Right | move the selection |
-| Library | tap a row | open the book |
+| Library | tap a row | open the book, or the folder |
+| Library, in a folder | Home, or tap ◀ Library | back to the top of the Library |
 | Library | tap ◀ / ▶ or Settings in the footer | page the list / open Settings |
 | Reader | Right, or tap the right two thirds | next page |
 | Reader | Left, or tap the left third | previous page |

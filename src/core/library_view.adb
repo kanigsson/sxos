@@ -50,6 +50,29 @@ is
       end loop;
    end Arrow;
 
+   --  A row's folder mark: a solid triangle, Mark_W wide, centred on CY,
+   --  pointing left (back up) or right (into a folder).
+   Mark_W : constant := 28;
+
+   procedure Mark
+     (Fr    : in out Mono_Frame.Frame;
+      X, CY : Integer;
+      Left  : Boolean;
+      Black : Boolean)
+     with Pre => X in 0 .. Mono_Frame.Width
+                 and then CY in 0 .. Mono_Frame.Height
+   is
+      Half : constant := 8;
+      W    : Natural;
+   begin
+      for Row in -Half .. Half loop
+         W := Half - abs Row;
+         Mono_Frame.Fill_Rect
+           (Fr, X + 6 + (if Left then Half - W else 0), CY + Row, W + 1, 1,
+            Black);
+      end loop;
+   end Mark;
+
    function Pitch (F : Truetype.Font) return Positive is
      (Text_Raster.Line_Height_Px (F, Name_Size) + Pad);
 
@@ -116,7 +139,8 @@ is
       L        : Shelf.List;
       Selected : Natural;
       Batt     : Status_Bar.Battery;
-      Message  : String := "No books in /Books")
+      Message  : String := "No books in /Books";
+      Heading  : String := Title)
    is
       Rows  : constant Positive := Rows_Per_Page (F);
       First : constant Positive := Page_First (F, Selected);
@@ -130,7 +154,7 @@ is
         (if L.Count - First < Rows then L.Count else First + Rows - 1);
    begin
       Mono_Frame.Clear (Fr);
-      Status_Bar.Draw (Fr, F, Title, Batt);
+      Status_Bar.Draw (Fr, F, Heading, Batt);
 
       Mono_Frame.Frame_Rect (Fr, Set_X, Set_Y, Set_W, Set_H);
       Text_Raster.Draw_Centered
@@ -152,21 +176,34 @@ is
             Baseline : constant Integer := Y + (P + Asc - Desc) / 2;
             T        : constant String := Shelf.Title (L, I);
             Sel      : constant Boolean := I = Selected;
+            Up       : constant Boolean := Shelf.Is_Up (L, I);
+            Folder   : constant Boolean := Shelf.Is_Folder (L, I) and not Up;
+            --  Room for the arrow: before the text going up, after it for
+            --  a folder.
+            X        : constant Integer := Margin + (if Up then Mark_W else 0);
+            W        : constant Integer :=
+              Max_W - (if Up or Folder then Mark_W else 0);
             Cut      : Natural;
          begin
             if Sel then
                Mono_Frame.Fill_Rect (Fr, 0, Y, Mono_Frame.Width, P);
             end if;
-            if Text_Raster.Width (F, Name_Size, T) <= Max_W then
+            if Up then
+               Mark (Fr, Margin, Y + P / 2, Left => True, Black => not Sel);
+            elsif Folder then
+               Mark (Fr, Mono_Frame.Width - Margin - Mark_W, Y + P / 2,
+                     Left => False, Black => not Sel);
+            end if;
+            if Text_Raster.Width (F, Name_Size, T) <= W then
                Text_Raster.Draw_Text
-                 (Fr, F, Name_Size, Margin, Baseline, T, Black => not Sel);
+                 (Fr, F, Name_Size, X, Baseline, T, Black => not Sel);
             else
                Cut := Text_Raster.Fit
                  (F, Name_Size, T,
                   Natural'Max
-                    (0, Max_W - Text_Raster.Width (F, Name_Size, Ellipsis)));
+                    (0, W - Text_Raster.Width (F, Name_Size, Ellipsis)));
                Text_Raster.Draw_Text
-                 (Fr, F, Name_Size, Margin, Baseline,
+                 (Fr, F, Name_Size, X, Baseline,
                   T (T'First .. Cut) & Ellipsis, Black => not Sel);
             end if;
          end;

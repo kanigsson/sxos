@@ -339,7 +339,9 @@ begin
       else
          Image_Scan.Scan_Books (V, L, Scan);
          for I in 1 .. L.Count loop
-            List_Contents (Shelf.Name (L, I));
+            if not Shelf.Is_Folder (L, I) then
+               List_Contents (Shelf.Name (L, I));
+            end if;
          end loop;
       end if;
       Put_Line ("anchors not found:" & Missing'Image);
@@ -395,7 +397,9 @@ begin
    end if;
    Image_Scan.Scan_Books (V, L, Scan);
    for I in 1 .. L.Count loop
-      Check (Shelf.Name (L, I));
+      if not Shelf.Is_Folder (L, I) then
+         Check (Shelf.Name (L, I));
+      end if;
    end loop;
    if Layout then
       Put_Line ("lines measured differently:" & Mismatches'Image);

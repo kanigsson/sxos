@@ -19,8 +19,10 @@ package App_State is
    type Masks_Access is access Mono_Frame.Grey_Masks;
    Masks : constant Masks_Access := new Mono_Frame.Grey_Masks;
 
-   --  ~35 KB, on the heap, which is in PSRAM.
+   --  ~35 KB each, on the heap, which is in PSRAM: every book and folder
+   --  the scan found, and what the Library shows (one folder of it).
    type Shelf_Access is access Shelf.List;
-   Books : constant Shelf_Access := new Shelf.List;
+   All_Books : constant Shelf_Access := new Shelf.List;
+   Books     : constant Shelf_Access := new Shelf.List;
 
 end App_State;
