@@ -272,7 +272,7 @@ procedure Main is
       T0 : constant Time := Clock;
    begin
       Card_Reader.Draw
-        (Screen, App_State.Masks.all, Prefs.Grey, UI_Font,
+        (Volume, Screen, App_State.Masks.all, Prefs.Grey, UI_Font,
          Shelf.Title (Books, Open_Index), Gauge.Read,
          Menu => Current = Menu);
       Put ("[reader] chapter");

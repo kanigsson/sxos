@@ -62,8 +62,12 @@ is
    --  paragraph but without an indent, after Head_Gap; a code block keeps
    --  its lines and spaces, breaking only at Code_Break or when a line is
    --  wider than the column, with no justification and no hyphenation.
+   --  An image (Xhtml_Text.Image_Mark) is one line as tall as the image
+   --  (Line.Height), after Head_Gap; it moves to the next page when it
+   --  does not fit, and one taller than a page is cut to the page.  Its
+   --  line is the text after the mark: "H W src".
    --  A mark is never part of a line.
-   type Para_Kind is (Normal, Heading, Code);
+   type Para_Kind is (Normal, Heading, Code, Image);
 
    --  A character of a script set without word spaces inside, or (Korean)
    --  whose lines may break inside a word: Hangul syllables and
@@ -112,6 +116,7 @@ is
       Hyphen     : Boolean := False;   --  ends in a hyphen not in the text
       Kind       : Para_Kind := Normal;
       Gap_Before : Px := 0;            --  space above the line (Head_Gap)
+      Height     : Px := 0;            --  an image's height; 0 otherwise
    end record;
 
    --  The greedy line starting at From: as many characters as fit.

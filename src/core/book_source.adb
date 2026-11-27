@@ -65,6 +65,7 @@ package body Book_Source is
       Free (B.Lines);
       Free (B.Labels);
       Free (B.Targets);
+      Free (B.Chapter_Path);
       B.Format := Shelf.Unknown;
       B.Lang := (First => 1, Last => 0);
       B.Nav_Href := (First => 1, Last => 0);
@@ -357,6 +358,8 @@ package body Book_Source is
             Result := Not_Found;
             return;
          end if;
+         Free (B.Chapter_Path);
+         B.Chapter_Path := new String'(Path (1 .. Last));
          Extract (V, B, Path (1 .. Last), Result);
       end;
       if Result /= OK then
@@ -428,6 +431,29 @@ package body Book_Source is
    --  Read the table of contents from the nav document (Is_Nav) or NCX
    --  at Href, into B.Lines etc.; B.Entries = 0 and nothing allocated if
    --  it gives no entries.
+   procedure Load_Image
+     (V      : in out FS.Volume;
+      B      : in out Book;
+      Src    : String;
+      Result : out Status)
+   is
+      Path    : String (1 .. 1024);
+      Last    : Natural;
+      Path_Ok : Boolean;
+   begin
+      B.Member_Size := 0;
+      if B.Format /= Shelf.EPUB or else B.Chapter_Path = null then
+         Result := Not_Found;
+         return;
+      end if;
+      Opf.Resolve (B.Chapter_Path.all, Src, Path, Last, Path_Ok);
+      if not Path_Ok then
+         Result := Not_Found;
+         return;
+      end if;
+      Extract (V, B, Path (1 .. Last), Result);
+   end Load_Image;
+
    procedure Read_Contents
      (V      : in out FS.Volume;
       B      : in out Book;

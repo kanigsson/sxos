@@ -30,13 +30,26 @@ is
    Justify     : constant Boolean := True;
    Max_Stretch : constant := 3;
 
+   --  Where an image goes on the page: its line's text ("H W src",
+   --  Text (First .. Last)) and the band of the screen it is drawn in.
+   --  The reader draws it (Image_Draw): its bits are not in the text.
+   type Image_Place is record
+      First  : Positive := 1;
+      Last   : Natural := 0;
+      Top    : Natural := 0;
+      Height : Natural := 0;
+   end record;
+   Max_Images : constant := 16;
+   type Image_Places is array (1 .. Max_Images) of Image_Place;
+
    --  Draw the page of Text starting at Start, set in W.  Page and Pages
    --  number it within the chapter.  With Grey, the book's text is anti-aliased: its
    --  grey pixels are marked in Masks (the rest of the screen is black and
    --  white); Masks is cleared either way.
    --  Headings are drawn emboldened (each glyph twice, a pixel apart) and
    --  not justified; code blocks in Code_F (F when there is no code face),
-   --  each character on its own cell of G.Code_Adv.
+   --  each character on its own cell of G.Code_Adv.  The page's images are
+   --  left blank, their places in Images (1 .. Image_Count).
    procedure Draw_Page
      (Fr    : out Mono_Frame.Frame;
       Masks : out Mono_Frame.Grey_Masks;
@@ -51,11 +64,14 @@ is
       W     : in out Page_Layout.Workspace;
       Title : String;
       Batt  : Status_Bar.Battery;
-      Page, Pages : Natural)
-     with Pre => Text'First = 1 and then Text'Last < Positive'Last
-                 and then Start <= Text'Last
-                 and then Text_Metrics.Size (T) <= Page_Layout.Max_Size
-                 and then Title'Last < Positive'Last - 3;
+      Page, Pages : Natural;
+      Images      : out Image_Places;
+      Image_Count : out Natural)
+     with Pre  => Text'First = 1 and then Text'Last < Positive'Last
+                  and then Start <= Text'Last
+                  and then Text_Metrics.Size (T) <= Page_Layout.Max_Size
+                  and then Title'Last < Positive'Last - 3,
+          Post => Image_Count <= Max_Images;
 
    --  A page with only Message on it (a chapter that could not be read).
    procedure Draw_Message

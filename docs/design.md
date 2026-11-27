@@ -326,9 +326,9 @@ the settings survive a reboot.
 - **Two faces:** the interface (Library, status bars, menu, page numbers)
   stays in the default face at fixed sizes; only the book's text uses the
   reading face. `Glyph_Cache` keys entries by face and holds four (the
-  interface, reading, fallback and code faces); a fifth drops everything. Replacing the reading face frees its buffer
-  (`Font_Loader.Free`) after `Glyph_Cache.Drop`, since a new face may land
-  at the same address.
+  interface, reading, fallback and code faces); a fifth drops everything.
+  Replacing the reading face frees its buffer (`Font_Loader.Free`) after
+  `Glyph_Cache.Drop`, since a new face may land at the same address.
 - `Reading_Settings` stores (size, face hash) under
   `Store_Record.Settings_Key`, only when changed on Done. The face is an
   FNV-1a of its case-folded file name; a face no longer on the card falls
@@ -456,6 +456,16 @@ The rules below apply to any EPUB, not only the test books:
   in. `Reader_View` draws headings emboldened (each glyph twice, a pixel
   apart) and unjustified, and code cell by cell in the code face.
   Element ids are kept as anchors for the table of contents.
+- **Pictures**: an `<img>` whose `src` is a `.pgm` and that gives `width`
+  and `height` becomes a paragraph of its own, `Image_Mark` then
+  "H W src". `Page_Layout` sets it as one `Image` line `Height` tall after
+  `Head_Gap`, on the next page when it does not fit (cut to the page when
+  taller). `Reader_View.Draw_Page` leaves its band blank and returns where
+  it is; `Reader.Draw` reads the member (`Book_Source.Load_Image`, relative
+  to the chapter) and `Image_Draw` dithers it in (Floyd-Steinberg, four
+  levels in grey, two otherwise), centred in the column. The PGM is drawn at
+  its own size: books are prepared for the screen, so no scaling or image
+  decoding happens on the device.
 - **TXT** (`Plain_Text`): UTF-8, or Windows-1252 when not valid UTF-8; a BOM
   is dropped. Hard-wrapped text (blank lines, and short lines) has single
   line breaks joined; otherwise every line is a paragraph. A single-spaced

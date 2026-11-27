@@ -14,6 +14,10 @@ run-time errors (SPARK silver).
   Inflate, OPF spine, XHTML to text), laid out chapter by chapter with
   TrueType fonts rasterised on the device. Fast partial refresh for page
   turns, with a clean refresh every few turns.
+- **Pictures** in EPUBs prepared for the device: an `<img>` of a binary
+  greyscale PGM with its `width` and `height` (at most 428 × 640, the
+  column and the page) is drawn in place, dithered to four greys with grey
+  text on, else to black and white. Other images are skipped.
 - **Hyphenation** with Liang's algorithm and hyph-utf8 patterns from the
   card. The language is guessed per chapter, falling back to the EPUB's
   `<dc:language>`.

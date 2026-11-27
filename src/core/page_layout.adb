@@ -58,6 +58,22 @@ is
 
    Heading_Mark : Character renames Xhtml_Text.Heading_Mark;
    Code_Mark    : Character renames Xhtml_Text.Code_Mark;
+   Image_Mark   : Character renames Xhtml_Text.Image_Mark;
+
+   --  The height an image paragraph gives, the digits Text (From ..) up to
+   --  a space (0 when there are none); at most Max_Px.
+   function Image_Height (Text : String; From, To : Positive) return Px
+     with Pre => Text'First = 1 and then To <= Text'Last + 1
+   is
+      H : Natural := 0;
+   begin
+      for K in From .. Natural'Min (To - 1, Text'Last) loop
+         exit when Text (K) not in '0' .. '9';
+         H := Natural'Min
+           (Max_Px, H * 10 + (Character'Pos (Text (K)) - Character'Pos ('0')));
+      end loop;
+      return H;
+   end Image_Height;
    Code_Break   : Character renames Xhtml_Text.Code_Break;
 
    --  Continuation lines of a code block start this many cells in.
@@ -105,7 +121,8 @@ is
             Para_End   => True,
             Hyphen     => False,
             Kind       => Code,
-            Gap_Before => 0);
+            Gap_Before => 0,
+            Height     => 0);
       while Q < PE loop
          pragma Loop_Invariant (Q in From .. PE - 1 and then N <= Cells);
          pragma Loop_Variant (Increases => Q);
@@ -304,7 +321,8 @@ is
             Para_End => True,
             Hyphen   => False,
             Kind     => Normal,
-            Gap_Before => 0);
+            Gap_Before => 0,
+            Height   => 0);
 
       loop
          pragma Loop_Invariant (Q in From .. Text'Last + 1);
@@ -966,6 +984,9 @@ is
             elsif Text (PS) = Code_Mark then
                Kind := Code;
                Body_S := PS + 1;
+            elsif Text (PS) = Image_Mark then
+               Kind := Image;
+               Body_S := PS + 1;
             end if;
          end if;
          if P < Body_S then
@@ -989,82 +1010,115 @@ is
             end if;
          end if;
 
-         if Kind /= Code
-           and then not (W.Cached and then W.Para_First = Body_S)
-         then
-            Set_Paragraph (T, F, G_Para, Text, Body_S, PE, W);
-         end if;
-
-         --  The chosen line starting at P, if P starts one.
-         Chain := False;
-         I := 0;
-         if Kind /= Code and then W.Optimal then
-            Steps := 0;
-            while Steps <= W.Count loop
-               pragma Loop_Invariant (I <= Max_Breaks);
-               pragma Loop_Variant (Increases => Steps);
-               if W.Brk (I).Next = P then
-                  Chain := True;
+         --  An image: one line as tall as the image, on this page if it
+         --  fits, else the next.
+         if Kind = Image then
+            declare
+               H : Natural := Image_Height (Text, Body_S, PE);
+            begin
+               if N > 0 and then Y + Gap + H > G.Area_Height then
                   exit;
                end if;
-               exit when W.Brk (I).Succ not in I + 1 .. W.Count;
-               I := W.Brk (I).Succ;
-               Steps := Steps + 1;
+               H := Natural'Min
+                 (H, G.Area_Height - Natural'Min (G.Area_Height, Y + Gap));
+               L := (First      => Body_S,
+                     Last       => PE - 1,
+                     Next       => (if PE <= Text'Last then PE + 1 else PE),
+                     Width      => 0,
+                     Spaces     => 0,
+                     Indented   => False,
+                     Para_End   => True,
+                     Hyphen     => False,
+                     Kind       => Image,
+                     Gap_Before => Gap,
+                     Height     => H);
+               N := N + 1;
+               Count := N;
+               W.Lines (N) := L;
+               P := L.Next;
+               Y := Natural'Min (G.Area_Height, Y + Gap + H + G.Para_Gap);
+               Full := P > Text'Last or else N = Max_Page_Lines
+                       or else Y + G.Line_Height > G.Area_Height;
+            end;
+         else
+            if Kind /= Code
+              and then not (W.Cached and then W.Para_First = Body_S)
+            then
+               Set_Paragraph (T, F, G_Para, Text, Body_S, PE, W);
+            end if;
+
+            --  The chosen line starting at P, if P starts one.
+            Chain := False;
+            I := 0;
+            if Kind /= Code and then W.Optimal then
+               Steps := 0;
+               while Steps <= W.Count loop
+                  pragma Loop_Invariant (I <= Max_Breaks);
+                  pragma Loop_Variant (Increases => Steps);
+                  if W.Brk (I).Next = P then
+                     Chain := True;
+                     exit;
+                  end if;
+                  exit when W.Brk (I).Succ not in I + 1 .. W.Count;
+                  I := W.Brk (I).Succ;
+                  Steps := Steps + 1;
+               end loop;
+            end if;
+
+            --  The paragraph's lines from P on, as far as the page goes.
+            loop
+               pragma Loop_Invariant (P in P'Loop_Entry .. Text'Last);
+               pragma Loop_Invariant (P >= Start);
+               pragma Loop_Invariant (N < Max_Page_Lines);
+               pragma Loop_Invariant (if N > 0 then Count = N);
+               pragma Loop_Invariant (Y <= G.Area_Height);
+               pragma Loop_Invariant (I <= Max_Breaks);
+               pragma Loop_Variant (Increases => P);
+               if Chain and then W.Brk (I).Succ in I + 1 .. W.Count then
+                  J := W.Brk (I).Succ;
+                  L := (First    => P,
+                        Last     => W.Brk (J).Last,
+                        Next     => W.Brk (J).Next,
+                        Width    => Diff (W.Brk (J).End_W, W.Brk (I).Start_W),
+                        Spaces   => Diff (W.Brk (J).End_Sp, W.Brk (I).Start_Sp),
+                        Indented => I = 0 and then Kind = Normal,
+                        Para_End => J = W.Count,
+                        Hyphen   => W.Brk (J).Hyphen,
+                        Kind     => Kind,
+                        Gap_Before => 0,
+                        Height   => 0);
+                  I := J;
+               else
+                  Chain := False;
+                  L.Next := P;
+               end if;
+               if Kind = Code then
+                  Break_Code_Line
+                    (G, Text, P, PE,
+                     P > Body_S and then Text (P - 1) /= Code_Break, L);
+               elsif not (L.Next > P and then L.Next <= Text'Last + 1
+                          and then L.Last <= Text'Last)
+               then
+                  --  Greedily, when the paragraph could not be set as a whole
+                  --  or P does not start a line of its set.
+                  Chain := False;
+                  Break_Line (T, F, G_Para, Text, P, L);
+                  L.Kind := Kind;
+                  L.Indented := L.Indented and then Kind = Normal;
+               end if;
+               L.Gap_Before := Gap;
+               Y := Y + Gap;
+               Gap := 0;
+               N := N + 1;
+               Count := N;
+               W.Lines (N) := L;
+               P := L.Next;
+               Y := Y + G.Line_Height + (if L.Para_End then G.Para_Gap else 0);
+               Full := P > Text'Last or else N = Max_Page_Lines
+                       or else Y + G.Line_Height > G.Area_Height;
+               exit when Full or else L.Para_End;
             end loop;
          end if;
-
-         --  The paragraph's lines from P on, as far as the page goes.
-         loop
-            pragma Loop_Invariant (P in P'Loop_Entry .. Text'Last);
-            pragma Loop_Invariant (P >= Start);
-            pragma Loop_Invariant (N < Max_Page_Lines);
-            pragma Loop_Invariant (if N > 0 then Count = N);
-            pragma Loop_Invariant (Y <= G.Area_Height);
-            pragma Loop_Invariant (I <= Max_Breaks);
-            pragma Loop_Variant (Increases => P);
-            if Chain and then W.Brk (I).Succ in I + 1 .. W.Count then
-               J := W.Brk (I).Succ;
-               L := (First    => P,
-                     Last     => W.Brk (J).Last,
-                     Next     => W.Brk (J).Next,
-                     Width    => Diff (W.Brk (J).End_W, W.Brk (I).Start_W),
-                     Spaces   => Diff (W.Brk (J).End_Sp, W.Brk (I).Start_Sp),
-                     Indented => I = 0 and then Kind = Normal,
-                     Para_End => J = W.Count,
-                     Hyphen   => W.Brk (J).Hyphen,
-                     Kind     => Kind,
-                     Gap_Before => 0);
-               I := J;
-            else
-               Chain := False;
-               L.Next := P;
-            end if;
-            if Kind = Code then
-               Break_Code_Line
-                 (G, Text, P, PE,
-                  P > Body_S and then Text (P - 1) /= Code_Break, L);
-            elsif not (L.Next > P and then L.Next <= Text'Last + 1
-                       and then L.Last <= Text'Last)
-            then
-               --  Greedily, when the paragraph could not be set as a whole
-               --  or P does not start a line of its set.
-               Chain := False;
-               Break_Line (T, F, G_Para, Text, P, L);
-               L.Kind := Kind;
-               L.Indented := L.Indented and then Kind = Normal;
-            end if;
-            L.Gap_Before := Gap;
-            Y := Y + Gap;
-            Gap := 0;
-            N := N + 1;
-            Count := N;
-            W.Lines (N) := L;
-            P := L.Next;
-            Y := Y + G.Line_Height + (if L.Para_End then G.Para_Gap else 0);
-            Full := P > Text'Last or else N = Max_Page_Lines
-                    or else Y + G.Line_Height > G.Area_Height;
-            exit when Full or else L.Para_End;
-         end loop;
          exit when Full;
       end loop;
    end Fill_Page;

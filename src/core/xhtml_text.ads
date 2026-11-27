@@ -4,7 +4,8 @@
 --  code blocks start with a mark (Heading_Mark, Code_Mark).  Block elements (p, div, headings, list items,
 --  ...) and <br> end a paragraph; empty paragraphs are dropped.  The
 --  contents of head, script, style and svg are skipped.  CSS is ignored,
---  and so are images.  Soft hyphens (U+00AD) are kept: they are where
+--  and so are images, except a greyscale PGM image given with its size
+--  (see Image_Mark).  Soft hyphens (U+00AD) are kept: they are where
 --  the layout may hyphenate a word.
 with Interfaces;
 
@@ -22,6 +23,12 @@ is
    Heading_Mark : constant Character := ASCII.DC1;
    Code_Mark    : constant Character := ASCII.DC2;
    Code_Break   : constant Character := ASCII.VT;
+
+   --  An image: <img src="....pgm" width="W" height="H"> (the size in
+   --  pixels, digits only) is a paragraph of its own, Image_Mark followed
+   --  by "H W src", src as the attribute gives it.  An image of any other
+   --  kind, or without its size, is left out like any other markup.
+   Image_Mark   : constant Character := ASCII.DC3;
 
    --  An element's id (or an <a>'s name) and where in the text its
    --  content starts: the target of a link "chapter.xhtml#Id".  The id is

@@ -276,7 +276,7 @@ begin
             return;
          end if;
          Image_Reader.Draw
-           (Screen, Masks,
+           (Volume, Screen, Masks,
             Ada.Environment_Variables.Value ("PREVIEW_GREY", "") = "1",
             Font, Argument (4), Batt,
             Menu => Argument_Count >= 8 and then Argument (8) = "menu");

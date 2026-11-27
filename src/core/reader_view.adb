@@ -253,7 +253,9 @@ is
       W     : in out Page_Layout.Workspace;
       Title : String;
       Batt  : Status_Bar.Battery;
-      Page, Pages : Natural)
+      Page, Pages : Natural;
+      Images      : out Image_Places;
+      Image_Count : out Natural)
    is
       --  Drawing sets the page again the way Paginate did, so the two can
       --  never disagree.
@@ -261,6 +263,8 @@ is
       Y : Natural := Text_Top;
       L : Page_Layout.Line;
    begin
+      Images := (others => (First => 1, Last => 0, Top => 0, Height => 0));
+      Image_Count := 0;
       Page_Layout.Page_Lines (T, F, G, Text, Start, W, N);
       Mono_Frame.Clear (Fr);
       Mono_Frame.Clear (Masks);
@@ -270,6 +274,13 @@ is
          Y := Page_Layout.Add_Sat (Y, L.Gap_Before);
          if L.Last > Text'Last then
             null;
+         elsif Page_Layout."=" (L.Kind, Page_Layout.Image) then
+            if Image_Count < Max_Images then
+               Image_Count := Image_Count + 1;
+               Images (Image_Count) :=
+                 (First => L.First, Last => L.Last, Top => Y,
+                  Height => L.Height);
+            end if;
          elsif Page_Layout."=" (L.Kind, Page_Layout.Code) then
             Draw_Code_Line (Fr, Masks, Grey, Code_F, G, Text, L,
                             Page_Layout.Add_Sat (Y, G.Ascent));
@@ -280,7 +291,9 @@ is
          --  The page stops before the lines leave the area, but that is
          --  not visible from here: add saturating.
          Y := Page_Layout.Add_Sat
-           (Y, G.Line_Height + (if L.Para_End then G.Para_Gap else 0));
+           (Y, (if Page_Layout."=" (L.Kind, Page_Layout.Image) then L.Height
+                else G.Line_Height)
+               + (if L.Para_End then G.Para_Gap else 0));
       end loop;
       Draw_Footer (Fr, UI, Page, Pages);
    end Draw_Page;

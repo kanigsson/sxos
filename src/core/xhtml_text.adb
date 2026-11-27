@@ -293,6 +293,8 @@ is
 
    Pre : constant Element_Names := (1 => "pre       ");
 
+   Img : constant Element_Names := (1 => "img       ");
+
    --  Elements whose content is not reading text.
    Skipped : constant Element_Names :=
      ("head      ", "script    ", "style     ", "svg       ");
@@ -317,6 +319,35 @@ is
 
    function Is_Space (C : Character) return Boolean is
      (C = ' ' or else C = ASCII.HT or else C = ASCII.LF or else C = ASCII.CR);
+
+   --  An image the reader draws (see Image_Mark): its src, width and
+   --  height, the size in digits, src a .pgm file with no space or control
+   --  character in it.
+   procedure Image_Of
+     (Doc : String; Tag : Span; Src, Wid, Hgt : out Span; Ok : out Boolean)
+     with Pre  => Within (Doc, Tag) and then Tag.Last < Positive'Last,
+          Post => Within (Doc, Src) and then Within (Doc, Wid)
+                  and then Within (Doc, Hgt)
+   is
+      F1, F2, F3 : Boolean;
+
+      function Digits_Only (S : Span) return Boolean is
+        (not Is_Empty (S) and then S.Last - S.First < 5
+         and then (for all K in S.First .. S.Last => Doc (K) in '0' .. '9'))
+        with Pre => Within (Doc, S);
+   begin
+      Attribute (Doc, Tag, "src", Src, F1);
+      Attribute (Doc, Tag, "width", Wid, F2);
+      Attribute (Doc, Tag, "height", Hgt, F3);
+      Ok := F1 and then F2 and then F3
+        and then Digits_Only (Wid) and then Digits_Only (Hgt)
+        and then not Is_Empty (Src) and then Src.Last - Src.First >= 4
+        and then Lower (Doc (Src.Last - 3)) = '.'
+        and then Lower (Doc (Src.Last - 2)) = 'p'
+        and then Lower (Doc (Src.Last - 1)) = 'g'
+        and then Lower (Doc (Src.Last)) = 'm'
+        and then (for all K in Src.First .. Src.Last => Doc (K) > ' ');
+   end Image_Of;
 
    procedure Convert
      (Input  : String;
@@ -462,6 +493,38 @@ is
                then
                   Pending_Mark := Heading_Mark;
                end if;
+            elsif not Closing and then Pre_Depth = 0 and then Skip_Depth = 0
+              and then Is_One_Of (Input, Name, Img)
+              and then Tag.Last < Positive'Last
+            then
+               declare
+                  Src, Wid, Hgt : Span;
+                  Ok_Img        : Boolean;
+                  Need          : Natural;
+               begin
+                  Image_Of (Input, Tag, Src, Wid, Hgt, Ok_Img);
+                  if Ok_Img then
+                     Need := (Hgt.Last - Hgt.First + 1) + (Wid.Last - Wid.First + 1)
+                       + (Src.Last - Src.First + 1) + 2;
+                     Pending_Break := True;
+                     Pending_Mark := Image_Mark;
+                     Emit_Separator;
+                     if Output'Last - Last > Need then
+                        Output (Last + 1 .. Last + (Hgt.Last - Hgt.First + 1)) :=
+                          Input (Hgt.First .. Hgt.Last);
+                        Last := Last + (Hgt.Last - Hgt.First + 1) + 1;
+                        Output (Last) := ' ';
+                        Output (Last + 1 .. Last + (Wid.Last - Wid.First + 1)) :=
+                          Input (Wid.First .. Wid.Last);
+                        Last := Last + (Wid.Last - Wid.First + 1) + 1;
+                        Output (Last) := ' ';
+                        Output (Last + 1 .. Last + (Src.Last - Src.First + 1)) :=
+                          Input (Src.First .. Src.Last);
+                        Last := Last + (Src.Last - Src.First + 1);
+                     end if;
+                     Pending_Break := True;
+                  end if;
+               end;
             end if;
             --  Next_Tag moved P past the tag.
             exit when P = Positive'Last;
