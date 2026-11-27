@@ -46,6 +46,7 @@ with Gauge;
 with Glyph_Cache;
 with Int_Flash;
 with Library_View;
+with Lockup;
 with Mono_Frame;
 with Power;
 with Reader_View;
@@ -804,6 +805,10 @@ begin
    --  Display, SD card and touch all share the board peripheral rail, which
    --  X4_Display.Initialize raises.  The gauge shares the touch I2C bus.
    X4_Display.Initialize;
+   if Power.Turning_On then
+      Lockup.Splash (Screen);
+      X4_Display.Show (Screen, X4_Display.Full);
+   end if;
    X4_Touch.Initialize (Touch_OK);
    Gauge.Initialize;
 

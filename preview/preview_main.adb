@@ -5,6 +5,7 @@
 --    preview_main CARD.img contents OUT.pgm BOOK [CHAPTER [PAGE [SIZE [SELECTED]]]]
 --    preview_main CARD.img settings OUT.pgm [SIZE]
 --    preview_main CARD sleep|off OUT.pgm [TITLE]
+--    preview_main CARD splash OUT.pgm
 --
 --  With a card image, the environment variable PREVIEW_FACE names the
 --  reading face (a file in /Fonts); the default face is the interface face.
@@ -36,6 +37,7 @@ with Fallback;
 with Image_Books;
 with Image_Reader;
 with Library_View;
+with Lockup;
 with Reader_View;
 with Reading_Settings;
 with Settings_View;
@@ -101,6 +103,7 @@ begin
                 & "[CHAPTER [PAGE [SIZE [menu]]]]");
       Put_Line ("       preview_main CARD.img settings OUT.pgm [SIZE]");
       Put_Line ("       preview_main CARD sleep|off OUT.pgm [TITLE]");
+      Put_Line ("       preview_main CARD splash OUT.pgm");
       Set_Exit_Status (Failure);
       return;
    end if;
@@ -265,6 +268,8 @@ begin
         (Screen, Font,
          (if Argument_Count >= 4 then Argument (4) else Library_View.Title),
          Batt, Off => Argument (2) = "off");
+   elsif Argument (2) = "splash" then
+      Lockup.Splash (Screen);
    else
       Put_Line ("unknown screen " & Argument (2));
       Set_Exit_Status (Failure);

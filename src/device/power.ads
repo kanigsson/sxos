@@ -32,6 +32,10 @@ package Power is
 
    function Button_Down return Boolean;
 
+   --  Whether this boot turns the reader on (from off, or at power-up)
+   --  rather than waking it from sleep.  Valid after Initialize.
+   function Turning_On return Boolean;
+
    --  Begin_Resume marks, in RTC slow memory, that a book is being
    --  reopened at boot; End_Resume clears the mark.  Resume_Safe is False
    --  when the previous boot began that and never ended it: it reset or

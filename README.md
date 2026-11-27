@@ -22,6 +22,9 @@ run-time errors (SPARK silver).
   kept in a log-structured store in internal flash. The SD card is never
   written.
 - **Battery indicator** from the CW2017 fuel gauge on every screen.
+- **Splash:** a built-in lockup (title, optional logo, tagline;
+  `tools/gen_lockup.py`) while the reader turns on, and on the sleep and
+  off screens.
 - **Sleep:** the power button, or 10 minutes without input, puts the device
   into deep sleep; the power button wakes it back into the open book.
 - **Off:** holding the power button for 1.5 s turns the device off; holding
@@ -103,6 +106,8 @@ See [`CLAUDE.md`](CLAUDE.md) for the details.
   `card` (SDMMC), `gauge` (CW2017), `int_flash` and `device_store`
   (internal flash), `power` (buttons, deep sleep), and `main`.
 - `preview/` — host build and checks.
+- `tools/` — `gen_lockup.py`, which renders the lockup bitmap, and its
+  DM Sans face (SIL Open Font License).
 - `vendor/` — the Inflate build from `spark-world`.
 - `docs/` — the plan and the hardware findings (display, storage, USB and
   flash recovery).
