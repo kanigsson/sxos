@@ -77,6 +77,19 @@ package Book_Source is
    function Text (B : Book) return String_Access;
    function Text_Last (B : Book) return Natural;
 
+   --  Read the image Src (a path relative to the loaded chapter, as its
+   --  text gives it: Xhtml_Text.Image_Mark) from the archive; it is
+   --  Image (B) (0 .. Image_Size (B) - 1) until the next Load_Image, Load,
+   --  Load_Contents or Close.  The chapter's text is not touched.
+   procedure Load_Image
+     (V      : in out FS.Volume;
+      B      : in out Book;
+      Src    : String;
+      Result : out Status);
+
+   function Image (B : Book) return Bytes.Byte_Array_Access;
+   function Image_Size (B : Book) return Natural;
+
    --  Where the element with id Hash (Xhtml_Text.Id_Hash) starts in the
    --  loaded chapter's text; 0 if the chapter has no such anchor.
    function Anchor_Offset
@@ -157,6 +170,8 @@ private
       Member_Size : Natural := 0;
       Text     : String_Access;
       Text_Last : Natural := 0;
+      --  The loaded chapter's archive path: its images are relative to it.
+      Chapter_Path : String_Access;
    end record;
 
    function Chapter_Count (B : Book) return Natural is (B.Chapters);
@@ -165,6 +180,8 @@ private
       then "" else Xml_Scan.Text (B.Opf_Doc.all, B.Lang));
    function Text (B : Book) return String_Access is (B.Text);
    function Text_Last (B : Book) return Natural is (B.Text_Last);
+   function Image (B : Book) return Bytes.Byte_Array_Access is (B.Member);
+   function Image_Size (B : Book) return Natural is (B.Member_Size);
    function Has_Contents (B : Book) return Boolean is
      (Shelf."=" (B.Format, Shelf.EPUB) and then B.Chapters > 0);
    function Contents_Count (B : Book) return Natural is (B.Entries);

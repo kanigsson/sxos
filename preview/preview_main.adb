@@ -5,9 +5,12 @@
 --    preview_main CARD.img contents OUT.pgm BOOK [CHAPTER [PAGE [SIZE [SELECTED]]]]
 --    preview_main CARD.img settings OUT.pgm [SIZE]
 --    preview_main CARD sleep|off OUT.pgm [TITLE]
+--    preview_main CARD splash OUT.pgm
 --
 --  With a card image, the environment variable PREVIEW_FACE names the
 --  reading face (a file in /Fonts); the default face is the interface face.
+--  PREVIEW_FOLDER names the folder of /Books the library shows (default:
+--  /Books itself).
 --  A fallback face is chosen as on the device (Font_Loader.Choose_Fallback);
 --  a CARD directory has none.
 --  PREVIEW_GREY=1 draws the reader's text in grey (anti-aliased), shown in
@@ -36,6 +39,7 @@ with Fallback;
 with Image_Books;
 with Image_Reader;
 with Library_View;
+with Lockup;
 with Reader_View;
 with Reading_Settings;
 with Settings_View;
@@ -101,6 +105,7 @@ begin
                 & "[CHAPTER [PAGE [SIZE [menu]]]]");
       Put_Line ("       preview_main CARD.img settings OUT.pgm [SIZE]");
       Put_Line ("       preview_main CARD sleep|off OUT.pgm [TITLE]");
+      Put_Line ("       preview_main CARD splash OUT.pgm");
       Set_Exit_Status (Failure);
       return;
    end if;
@@ -109,6 +114,8 @@ begin
       declare
          use type Image_FS.Mount_Status;
          package Fonts is new Font_Loader (Image_FS, Image_Scan.Fonts_Folder);
+         package Code_Fonts is new
+           Font_Loader (Image_FS, Image_Scan.Code_Fonts_Folder);
          Status : Image_FS.Mount_Status;
          Scan   : Image_Scan.Scan_Status;
       begin
@@ -139,6 +146,24 @@ begin
             Fonts.Load (Volume, Faces, Read_Face, Read, Ok);
             Put_Line ("reading face: " & Font_Catalog.File_Name (Faces, Read_Face));
          end if;
+         --  The code face, from /Fonts/Code, as on the device.
+         declare
+            Code_Faces : Font_Catalog.List;
+            Code_Font  : Truetype.Font;
+            Code_Ok    : Boolean;
+         begin
+            Image_Scan.Scan_Code_Fonts (Volume, Code_Faces, Scan);
+            if Font_Catalog.Default (Code_Faces) /= 0 then
+               Code_Fonts.Load
+                 (Volume, Code_Faces, Font_Catalog.Default (Code_Faces),
+                  Code_Font, Code_Ok);
+               if Code_Ok then
+                  Image_Reader.Set_Code_Face (Code_Font);
+                  Put_Line ("code face: " & Font_Catalog.File_Name
+                              (Code_Faces, Font_Catalog.Default (Code_Faces)));
+               end if;
+            end if;
+         end;
          if Ok then
             declare
                Fb_Font : Truetype.Font;
@@ -186,11 +211,20 @@ begin
       else
          Host_Card.Scan_Books (Argument (1), Books);
       end if;
-      Library_View.Draw
-        (Screen, Font, Books,
-         (if Argument_Count >= 4 then Natural'Value (Argument (4))
-          else (if Books.Count > 0 then 1 else 0)),
-         Batt);
+      declare
+         Folder : constant String :=
+           (if Ada.Environment_Variables.Exists ("PREVIEW_FOLDER")
+            then Ada.Environment_Variables.Value ("PREVIEW_FOLDER") else "");
+         View   : Shelf.List;
+      begin
+         Shelf.Select_Folder (Books, Folder, View);
+         Library_View.Draw
+           (Screen, Font, View,
+            (if Argument_Count >= 4 then Natural'Value (Argument (4))
+             else (if View.Count > 0 then 1 else 0)),
+            Batt,
+            Heading => (if Folder = "" then Library_View.Title else Folder));
+      end;
    elsif (Argument (2) = "reader" or else Argument (2) = "contents")
      and then Is_Image and then Argument_Count >= 4
    then
@@ -242,7 +276,7 @@ begin
             return;
          end if;
          Image_Reader.Draw
-           (Screen, Masks,
+           (Volume, Screen, Masks,
             Ada.Environment_Variables.Value ("PREVIEW_GREY", "") = "1",
             Font, Argument (4), Batt,
             Menu => Argument_Count >= 8 and then Argument (8) = "menu");
@@ -265,6 +299,8 @@ begin
         (Screen, Font,
          (if Argument_Count >= 4 then Argument (4) else Library_View.Title),
          Batt, Off => Argument (2) = "off");
+   elsif Argument (2) = "splash" then
+      Lockup.Splash (Screen);
    else
       Put_Line ("unknown screen " & Argument (2));
       Set_Exit_Status (Failure);

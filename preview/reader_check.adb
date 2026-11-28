@@ -197,7 +197,9 @@ begin
    end if;
    Image_Scan.Scan_Books (V, L, Scan);
    for I in 1 .. L.Count loop
-      Check (Shelf.Name (L, I));
+      if not Shelf.Is_Folder (L, I) then
+         Check (Shelf.Name (L, I));
+      end if;
    end loop;
    Put_Line (if Errors = 0 then "all good" else Errors'Image & " failures");
    if Errors > 0 then

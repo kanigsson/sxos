@@ -46,6 +46,7 @@ with Gauge;
 with Glyph_Cache;
 with Int_Flash;
 with Library_View;
+with Lockup;
 with Mono_Frame;
 with Power;
 with Reader_View;
@@ -77,6 +78,7 @@ procedure Main is
    Screen   : Mono_Frame.Frame renames App_State.Screen;
    Volume   : FS.Volume renames App_State.Volume;
    Books    : Shelf.List renames App_State.Books.all;
+   All_Books : Shelf.List renames App_State.All_Books.all;
    Faces    : Font_Catalog.List renames App_State.Faces;
    use type Bytes.Byte_Array_Access;
 
@@ -97,6 +99,10 @@ procedure Main is
    Prefs     : Reading_Settings.Values;
    Selected : Natural := 0;
    Touch_OK : Boolean;
+
+   --  The folder of /Books the Library shows (Folder_Last = 0: /Books).
+   Folder      : String (1 .. Shelf.Max_Name) := (others => ' ');
+   Folder_Last : Shelf.Name_Length := 0;
 
    type Mode is (Library, Reading, Menu, Contents, Settings);
    Current : Mode := Library;
@@ -136,6 +142,7 @@ procedure Main is
      (Integer (To_Duration (Clock - T) * 1000.0));
 
    package Fonts is new Font_Loader (FS, Scan.Fonts_Folder);
+   package Code_Fonts is new Font_Loader (FS, Scan.Code_Fonts_Folder);
 
    function Heap_Free return Interfaces.C.size_t
      with Import, Convention => C, External_Name => "__bare_heap_free_bytes";
@@ -249,7 +256,10 @@ procedure Main is
    procedure Render_Library is
       T0 : constant Time := Clock;
    begin
-      Library_View.Draw (Screen, UI_Font, Books, Selected, Gauge.Read);
+      Library_View.Draw
+        (Screen, UI_Font, Books, Selected, Gauge.Read,
+         Heading => (if Folder_Last = 0 then Library_View.Title
+                     else Folder (1 .. Folder_Last)));
       Put ("[sxos] library drawn in ");
       Put (Ms_Since (T0));
       Put_Line (" ms");
@@ -262,7 +272,7 @@ procedure Main is
       T0 : constant Time := Clock;
    begin
       Card_Reader.Draw
-        (Screen, App_State.Masks.all, Prefs.Grey, UI_Font,
+        (Volume, Screen, App_State.Masks.all, Prefs.Grey, UI_Font,
          Shelf.Title (Books, Open_Index), Gauge.Read,
          Menu => Current = Menu);
       Put ("[reader] chapter");
@@ -360,6 +370,33 @@ procedure Main is
          Render_Library;
       end if;
    end Set_Selection;
+
+   --  Show folder Name ("" for /Books) in the Library, with the entry
+   --  named Pick selected (else the first).  Does not draw.
+   procedure Set_Folder (Name : String; Pick : String := "") is
+   begin
+      Folder_Last := Natural'Min (Name'Length, Shelf.Max_Name);
+      Folder (1 .. Folder_Last) :=
+        Name (Name'First .. Name'First - 1 + Folder_Last);
+      Shelf.Select_Folder (All_Books, Folder (1 .. Folder_Last), Books);
+      Selected := (if Books.Count > 0 then 1 else 0);
+      for I in 1 .. Books.Count loop
+         if Shelf.Name (Books, I) = Pick then
+            Selected := I;
+            exit;
+         end if;
+      end loop;
+      Put_Line ("[sxos] folder """ & Folder (1 .. Folder_Last) & """:"
+                & Books.Count'Image & " entries");
+   end Set_Folder;
+
+   --  Back from a folder to /Books, with that folder selected.
+   procedure Leave_Folder is
+      Was : constant String := Folder (1 .. Folder_Last) & "/";
+   begin
+      Set_Folder ("", Pick => Was);
+      Render_Library;
+   end Leave_Folder;
 
    function Book_Key (I : Shelf.Index) return Store_Record.Key is
      (Store_Record.Book_Key (Shelf.Name (Books, I), Books.Books (I).Size));
@@ -679,7 +716,14 @@ procedure Main is
             end if;
             Hit := Library_View.Book_At (UI_Font, Books, Selected, Y);
             if Hit /= 0 and then Hit = Selected then
-               Open_Book (Hit);
+               if Shelf.Is_Up (Books, Hit) then
+                  Leave_Folder;
+               elsif Shelf.Is_Folder (Books, Hit) then
+                  Set_Folder (Shelf.Title (Books, Hit));
+                  Render_Library;
+               else
+                  Open_Book (Hit);
+               end if;
             else
                Set_Selection (Hit);
             end if;
@@ -740,6 +784,8 @@ procedure Main is
       end if;
       if Card_Reader.Is_Open then
          Close_Book;
+      elsif Current = Library and then Folder_Last > 0 then
+         Leave_Folder;
       elsif Current /= Library then
          Remember_Book (0);
          Current := Library;
@@ -804,6 +850,10 @@ begin
    --  Display, SD card and touch all share the board peripheral rail, which
    --  X4_Display.Initialize raises.  The gauge shares the touch I2C bus.
    X4_Display.Initialize;
+   if Power.Turning_On then
+      Lockup.Splash (Screen);
+      X4_Display.Show (Screen, X4_Display.Full);
+   end if;
    X4_Touch.Initialize (Touch_OK);
    Gauge.Initialize;
 
@@ -856,6 +906,32 @@ begin
       end loop;
    end if;
 
+   --  The face for code blocks (a monospaced one in /Fonts/Code), loaded
+   --  once; without it, code is set in the reading face.
+   declare
+      Code_Faces : Font_Catalog.List;
+      Code_Font  : Truetype.Font;
+      Code_Ok    : Boolean;
+      Code_Scan  : Scan.Scan_Status;
+   begin
+      Scan.Scan_Code_Fonts (Volume, Code_Faces, Code_Scan);
+      if Font_Catalog.Default (Code_Faces) /= 0 then
+         Code_Fonts.Load
+           (Volume, Code_Faces, Font_Catalog.Default (Code_Faces),
+            Code_Font, Code_Ok);
+         if Code_Ok then
+            Card_Reader.Set_Code_Face (Code_Font);
+         end if;
+         Put_Line ("[card] code face: "
+                   & Font_Catalog.File_Name
+                       (Code_Faces, Font_Catalog.Default (Code_Faces))
+                   & (if Code_Ok then "" else " (NOT loaded)"));
+      else
+         Put_Line ("[card] no code face in /"
+                   & Scan.Code_Fonts_Folder & ": " & Code_Scan'Image);
+      end if;
+   end;
+
    declare
       Saved : Store_Record.Payload;
       Found : Boolean;
@@ -879,11 +955,11 @@ begin
       Put_Line (" px, " & Font_Catalog.File_Name (Faces, Read_Face));
    end;
 
-   Scan.Scan_Books (Volume, Books, Scan_Result);
+   Scan.Scan_Books (Volume, All_Books, Scan_Result);
    Put ("[card] books: " & Scan_Result'Image & ",");
-   Put (Integer (Books.Count));
-   Put_Line (" found");
-   Selected := (if Books.Count > 0 then 1 else 0);
+   Put (Integer (All_Books.Count));
+   Put_Line (" found (books and folders)");
+   Set_Folder ("");
 
    ESP32S3.GPIO.Configure (Left_Pin, ESP32S3.GPIO.Input, ESP32S3.GPIO.Pull_Up);
    ESP32S3.GPIO.Configure (Right_Pin, ESP32S3.GPIO.Input, ESP32S3.GPIO.Pull_Up);
@@ -900,11 +976,18 @@ begin
       if Found and then Last (3) = 1 then
          if Power.Resume_Safe then
             Power.Begin_Resume;
-            for I in 1 .. Books.Count loop
-               if Book_Key (I) = (Store_Record.Position, Last (1), Last (2))
+            for I in 1 .. All_Books.Count loop
+               if not Shelf.Is_Folder (All_Books, I)
+                 and then Store_Record.Book_Key
+                   (Shelf.Name (All_Books, I), All_Books.Books (I).Size)
+                   = (Store_Record.Position, Last (1), Last (2))
                then
-                  Selected := I;
-                  Open_Book (I);
+                  --  Its folder first: Open_Book indexes the Library's list.
+                  Set_Folder (Shelf.Folder_Of (All_Books, I),
+                              Pick => Shelf.Name (All_Books, I));
+                  if Selected /= 0 then
+                     Open_Book (Selected);
+                  end if;
                   exit;
                end if;
             end loop;

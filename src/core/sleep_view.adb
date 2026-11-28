@@ -1,3 +1,4 @@
+with Lockup;
 with Text_Raster;
 
 package body Sleep_View
@@ -14,13 +15,9 @@ is
    begin
       Mono_Frame.Clear (Fr);
       Status_Bar.Draw (Fr, UI, Title, Batt);
-      Mono_Frame.Frame_Rect (Fr, 32, Mid - 90, Mono_Frame.Width - 64, 150);
-      Mono_Frame.Frame_Rect (Fr, 33, Mid - 89, Mono_Frame.Width - 66, 148);
+      Lockup.Draw_Centred (Fr, Mid - 40);
       Text_Raster.Draw_Centered
-        (Fr, UI, 40, 0, Mono_Frame.Width, Mid - 10,
-         (if Off then "Off" else "Sleeping"));
-      Text_Raster.Draw_Centered
-        (Fr, UI, 22, 0, Mono_Frame.Width, Mid + 34,
+        (Fr, UI, 20, 0, Mono_Frame.Width, Mono_Frame.Height - 60,
          (if Off then "Hold the power button to turn on"
           else "Press the power button to wake"));
    end Draw;

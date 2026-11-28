@@ -14,6 +14,10 @@ run-time errors (SPARK silver).
   Inflate, OPF spine, XHTML to text), laid out chapter by chapter with
   TrueType fonts rasterised on the device. Fast partial refresh for page
   turns, with a clean refresh every few turns.
+- **Pictures** in EPUBs prepared for the device: an `<img>` of a binary
+  greyscale PGM with its `width` and `height` (at most 428 × 640, the
+  column and the page) is drawn in place, dithered to four greys with grey
+  text on, else to black and white. Other images are skipped.
 - **Hyphenation** with Liang's algorithm and hyph-utf8 patterns from the
   card. The language is guessed per chapter, falling back to the EPUB's
   `<dc:language>`.
@@ -22,6 +26,9 @@ run-time errors (SPARK silver).
   kept in a log-structured store in internal flash. The SD card is never
   written.
 - **Battery indicator** from the CW2017 fuel gauge on every screen.
+- **Splash:** a built-in lockup (title, optional logo, tagline;
+  `tools/gen_lockup.py`) while the reader turns on, and on the sleep and
+  off screens.
 - **Sleep:** the power button, or 10 minutes without input, puts the device
   into deep sleep; the power button wakes it back into the open book.
 - **Off:** holding the power button for 1.5 s turns the device off; holding
@@ -35,12 +42,16 @@ and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what could come next.
 
 A FAT32 card with:
 
-- `/Books` — `*.epub` and `*.txt` files. Encrypted (DRM) and ZIP64 EPUBs are
-  not supported.
+- `/Books` — `*.epub` and `*.txt` files, directly or in folders one level
+  down (`/Books/Papers/x.epub`). The Library lists the folders first; a
+  folder opens on tap, and its first row or the Home key goes back.
+  Encrypted (DRM) and ZIP64 EPUBs are not supported.
 - `/Fonts` — TrueType (`glyf`) fonts, e.g. DejaVu Serif, Noto Serif,
   Literata or Charis SIL. Only regular faces are offered; `DejaVuSerif.ttf`
   is the default when present. CFF-flavoured `.otf` files are not read.
   Without a usable font, the device shows an error in a built-in 5×7 font.
+- `/Fonts/Code` (optional) — a monospaced TrueType face for code blocks
+  (`<pre>`), e.g. DM Mono; without one, code is set in the reading face.
 - `/Hyphenation` (optional) — hyph-utf8 pattern files under their usual
   names (`hyph-en-us.pat.txt`, `hyph-de-1996.pat.txt`, ...).
 
@@ -49,7 +60,8 @@ A FAT32 card with:
 | Where | Input | Action |
 |---|---|---|
 | Library | Left / Right | move the selection |
-| Library | tap a row | open the book |
+| Library | tap a row | open the book, or the folder |
+| Library, in a folder | Home, or tap ◀ Library | back to the top of the Library |
 | Library | tap ◀ / ▶ or Settings in the footer | page the list / open Settings |
 | Reader | Right, or tap the right two thirds | next page |
 | Reader | Left, or tap the left third | previous page |
@@ -103,6 +115,8 @@ See [`CLAUDE.md`](CLAUDE.md) for the details.
   `card` (SDMMC), `gauge` (CW2017), `int_flash` and `device_store`
   (internal flash), `power` (buttons, deep sleep), and `main`.
 - `preview/` — host build and checks.
+- `tools/` — `gen_lockup.py`, which renders the lockup bitmap, and its
+  DM Sans face (SIL Open Font License).
 - `vendor/` — the Inflate build from `spark-world`.
 - `docs/` — the plan and the hardware findings (display, storage, USB and
   flash recovery).

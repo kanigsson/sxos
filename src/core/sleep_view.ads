@@ -3,8 +3,9 @@ with Status_Bar;
 with Truetype;
 
 --  What stays on the glass while the device sleeps or is off: the status
---  bar with Title (the open book, or the Library), and a note on how the
---  power button wakes it (a press) or turns it on (a long press).
+--  bar with Title (the open book, or the Library), the lockup (Lockup) in
+--  the middle, and at the foot a note on how the power button wakes it (a
+--  press) or turns it on (a long press).
 package Sleep_View
   with SPARK_Mode => On
 is

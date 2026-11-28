@@ -36,14 +36,17 @@ is
    function Settings_At (X, Y : Integer) return Boolean;
 
    --  Selected = 0 highlights nothing.  With an empty list, Message is
-   --  shown instead (e.g. why the card could not be read).
+   --  shown instead (e.g. why the card could not be read).  Heading is the
+   --  status bar's title (a folder's name inside one).  A folder's row ends
+   --  in an arrow pointing in, the way back up starts with one pointing out.
    procedure Draw
      (Fr       : out Mono_Frame.Frame;
       F        : Truetype.Font;
       L        : Shelf.List;
       Selected : Natural;
       Batt     : Status_Bar.Battery;
-      Message  : String := "No books in /Books")
+      Message  : String := "No books in /Books";
+      Heading  : String := Title)
      with Pre => Message'Last < Positive'Last;
 
 end Library_View;

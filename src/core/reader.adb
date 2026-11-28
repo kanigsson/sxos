@@ -1,3 +1,4 @@
+with Image_Draw;
 with Language_Guess;
 with Page_Layout;
 with Reader_View;
@@ -18,6 +19,8 @@ package body Reader is
    Book    : Books.Book;
    Opened  : Boolean := False;
    Font    : Truetype.Font;
+   Code_Font : Truetype.Font;
+   Has_Code  : Boolean := False;
    --  On the heap: the kerning tables make it large.
    type Metrics_Access is access Text_Metrics.Table;
    Metrics_Ref : constant Metrics_Access := new Text_Metrics.Table;
@@ -138,6 +141,9 @@ package body Reader is
       Text_Metrics.Prepare (Metrics, F, Size);
       Geo := Page_Layout.Make
         (Metrics, F, Reader_View.Col_Width, Reader_View.Area_Height);
+      if Has_Code then
+         Page_Layout.Use_Code_Face (Geo, Code_Font);
+      end if;
 
       if At_Pos.Chapter in 1 .. Books.Chapter_Count (Book) then
          Seek (V, At_Pos.Chapter, 1, Found);
@@ -166,6 +172,12 @@ package body Reader is
    end Close;
 
    function Is_Open return Boolean is (Opened);
+
+   procedure Set_Code_Face (C : Truetype.Font) is
+   begin
+      Code_Font := C;
+      Has_Code := True;
+   end Set_Code_Face;
 
    procedure Next_Page (V : in out FS.Volume; Moved : out Boolean) is
       Was_Chapter : constant Natural := Current;
@@ -301,21 +313,71 @@ package body Reader is
       end if;
    end Go_To_Entry;
 
+   --  The image whose line is Desc ("H W src") at Place.
+   procedure Draw_Image
+     (V     : in out FS.Volume;
+      Fr    : in out Mono_Frame.Frame;
+      Masks : in out Mono_Frame.Grey_Masks;
+      Grey  : Boolean;
+      Desc  : String;
+      Place : Reader_View.Image_Place)
+   is
+      S      : Natural := Desc'First;
+      Spaces : Natural := 0;
+      Result : Books.Status;
+      Ok     : Boolean := False;
+   begin
+      --  src starts after the second space.
+      while S <= Desc'Last and then Spaces < 2 loop
+         if Desc (S) = ' ' then
+            Spaces := Spaces + 1;
+         end if;
+         S := S + 1;
+      end loop;
+      if Spaces = 2 and then S <= Desc'Last then
+         Books.Load_Image (V, Book, Desc (S .. Desc'Last), Result);
+         if Result = Books.OK and then Books.Image_Size (Book) > 0 then
+            Image_Draw.Draw
+              (Fr, Masks, Grey,
+               Books.Image (Book) (0 .. Books.Image_Size (Book) - 1),
+               Reader_View.Margin_X, Reader_View.Col_Width,
+               Place.Top, Place.Height, Ok);
+         end if;
+      end if;
+      if not Ok then
+         Mono_Frame.Frame_Rect
+           (Fr, Reader_View.Margin_X, Place.Top, Reader_View.Col_Width,
+            Place.Height);
+      end if;
+   end Draw_Image;
+
    procedure Draw
-     (Fr    : in out Mono_Frame.Frame;
+     (V     : in out FS.Volume;
+      Fr    : in out Mono_Frame.Frame;
       Masks : in out Mono_Frame.Grey_Masks;
       Grey  : Boolean;
       UI    : Truetype.Font;
       Title : String;
       Batt  : Status_Bar.Battery;
-      Menu  : Boolean := False) is
+      Menu  : Boolean := False)
+   is
+      Images : Reader_View.Image_Places;
+      Count  : Natural;
    begin
       Mono_Frame.Clear (Masks);
       if Pages > 0 then
          Reader_View.Draw_Page
-           (Fr, Masks, Grey and not Menu, UI, Font, Metrics, Geo,
+           (Fr, Masks, Grey and not Menu, UI, Font,
+            (if Has_Code then Code_Font else Font), Metrics, Geo,
             Books.Text (Book) (1 .. Text_Last),
-            Starts (Shown), Work.all, Title, Batt, Shown, Pages);
+            Starts (Shown), Work.all, Title, Batt, Shown, Pages,
+            Images, Count);
+         for K in 1 .. Count loop
+            Draw_Image
+              (V, Fr, Masks, Grey and not Menu,
+               Books.Text (Book) (Images (K).First .. Images (K).Last),
+               Images (K));
+         end loop;
       elsif Loaded /= Books.OK then
          Reader_View.Draw_Message
            (Fr, UI, Title, Batt, "Chapter could not be read: "

@@ -50,6 +50,9 @@ package body Power is
    function Button_Down return Boolean is
      (not ESP32S3.GPIO.Read (Button_Pin));
 
+   function Turning_On return Boolean is
+     (Was_Off or else Wake = ESP32S3.RTC.Power_On);
+
    --  Whether the button stays down until Power_On_Hold after Start; a
    --  release of 30 ms ends the wait.
    function Held_From (Start : Time) return Boolean is

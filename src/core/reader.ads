@@ -48,6 +48,10 @@ package Reader is
 
    procedure Close;
 
+   --  Set code blocks in C (a monospaced face), for the books opened from
+   --  now on; without a call, they are set in the reading face.
+   procedure Set_Code_Face (C : Truetype.Font);
+
    function Is_Open return Boolean;
 
    --  Turn the page; Moved is False at either end of the book.
@@ -93,8 +97,11 @@ package Reader is
    --  when Menu is set.  Everything but the book's text is in UI.  With
    --  Grey, the text is anti-aliased, its grey pixels marked in Masks (see
    --  Reader_View.Draw_Page); not under the menu, which is black and white.
+   --  The page's images are read from the book as it is drawn (Image_Draw);
+   --  one that cannot be read is an empty frame.
    procedure Draw
-     (Fr    : in out Mono_Frame.Frame;
+     (V     : in out FS.Volume;
+      Fr    : in out Mono_Frame.Frame;
       Masks : in out Mono_Frame.Grey_Masks;
       Grey  : Boolean;
       UI    : Truetype.Font;

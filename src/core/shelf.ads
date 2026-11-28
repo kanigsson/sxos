@@ -36,11 +36,39 @@ is
    function Name (L : List; I : Index) return String
      with Pre => I <= L.Count;
 
-   --  Name without its extension, for display.
+   --  One level of folders under /Books.  A folder is an entry whose name
+   --  ends in '/' ("Papers/"); a book in it is named "Papers/x.epub", so
+   --  that Books_Folder/Name opens it.  Up_Name is the entry that leads
+   --  from a folder back to /Books.
+   Up_Name : constant String := "../";
+
+   function Is_Folder (L : List; I : Index) return Boolean
+     with Pre => I <= L.Count;
+
+   function Is_Up (L : List; I : Index) return Boolean
+     with Pre => I <= L.Count;
+
+   --  Name without its folder and extension, for display; a folder's name
+   --  without the '/'.
    function Title (L : List; I : Index) return String
      with Pre  => I <= L.Count,
           Post => Title'Result'First = 1
                   and then Title'Result'Last <= Max_Name;
+
+   --  The folder part of entry I's name ("" for one directly in /Books
+   --  and for a folder itself).
+   function Folder_Of (L : List; I : Index) return String
+     with Pre  => I <= L.Count,
+          Post => Folder_Of'Result'First = 1
+                  and then Folder_Of'Result'Last <= Max_Name;
+
+   --  View := what the Library shows for Folder ("" for /Books itself):
+   --  there, the folders and the books directly in /Books; in a folder,
+   --  Up_Name and the folder's books.  All_Books is the whole scan, sorted,
+   --  so View is sorted too.  View is filled in place (it is large).
+   procedure Select_Folder
+     (All_Books : List; Folder : String; View : in out List)
+     with Pre => Folder'Length <= Max_Name;
 
    --  Case-insensitive (ASCII letters) byte order.
    procedure Sort (L : in out List);

@@ -53,16 +53,105 @@ is
    function Name (L : List; I : Index) return String is
      (L.Books (I).Name (1 .. L.Books (I).Last));
 
-   function Title (L : List; I : Index) return String is
-      B : Book renames L.Books (I);
+   function Is_Folder (L : List; I : Index) return Boolean is
+     (L.Books (I).Last > 0
+      and then L.Books (I).Name (L.Books (I).Last) = '/');
+
+   function Is_Up (L : List; I : Index) return Boolean is
+     (L.Books (I).Last = Up_Name'Length
+      and then L.Books (I).Name (1 .. Up_Name'Length) = Up_Name);
+
+   --  S with bounds 1 .. S'Length.
+   function Rebased (S : String) return String
+     with Pre  => S'Length <= Max_Name,
+          Post => Rebased'Result'First = 1
+                  and then Rebased'Result'Last = S'Length
+   is
+      R : constant String (1 .. S'Length) := S;
    begin
-      for K in reverse 2 .. B.Last loop
-         if B.Name (K) = '.' then
-            return B.Name (1 .. K - 1);
+      return R;
+   end Rebased;
+
+   --  Position of the last '/' in B.Name (1 .. Upto), or 0.
+   function Last_Slash (B : Book; Upto : Name_Length) return Name_Length
+     with Post => Last_Slash'Result <= Upto
+   is
+   begin
+      for K in reverse 1 .. Upto loop
+         if B.Name (K) = '/' then
+            return K;
          end if;
       end loop;
-      return B.Name (1 .. B.Last);
+      return 0;
+   end Last_Slash;
+
+   function Title (L : List; I : Index) return String is
+      B     : Book renames L.Books (I);
+      First : Positive;
+   begin
+      if Is_Up (L, I) then
+         return "Library";
+      elsif Is_Folder (L, I) then
+         return B.Name (1 .. B.Last - 1);
+      end if;
+      First := Last_Slash (B, B.Last) + 1;
+      for K in reverse First + 1 .. B.Last loop
+         if B.Name (K) = '.' then
+            return Rebased (B.Name (First .. K - 1));
+         end if;
+      end loop;
+      return Rebased (B.Name (First .. B.Last));
    end Title;
+
+   function Folder_Of (L : List; I : Index) return String is
+      B : Book renames L.Books (I);
+   begin
+      if Is_Folder (L, I) then
+         return "";
+      end if;
+      return B.Name (1 .. Natural'Max (0, Last_Slash (B, B.Last) - 1));
+   end Folder_Of;
+
+   --  Whether B belongs in the view of Folder (see Select_Folder).
+   function In_View (B : Book; Folder : String) return Boolean
+     with Pre => Folder'Length <= Max_Name
+   is
+      Slash : constant Name_Length :=
+        (if B.Last = 0 then 0 else Last_Slash (B, B.Last - 1));
+   begin
+      if B.Last = 0 then
+         return False;
+      elsif Folder'Length = 0 then
+         --  A book directly in /Books, or a folder ("x/").
+         return Slash = 0;
+      else
+         --  "Folder/file": a book, not a folder, right under Folder.
+         return B.Name (B.Last) /= '/'
+           and then Slash = Folder'Length + 1
+           and then B.Name (1 .. Folder'Length) = Folder;
+      end if;
+   end In_View;
+
+   procedure Select_Folder
+     (All_Books : List; Folder : String; View : in out List) is
+   begin
+      View.Count := 0;
+      if Folder'Length > 0 then
+         Add (View, Up_Name, 0);
+      end if;
+      --  The folders first, then the books.
+      for Folders in reverse Boolean loop
+         for I in 1 .. All_Books.Count loop
+            if In_View (All_Books.Books (I), Folder)
+              and then Is_Folder (All_Books, I) = Folders
+            then
+               Add (View,
+                    All_Books.Books (I).Name (1 .. All_Books.Books (I).Last),
+                    All_Books.Books (I).Size);
+            end if;
+         end loop;
+      end loop;
+   end Select_Folder;
 
    function Less (A, B : Book) return Boolean is
    begin

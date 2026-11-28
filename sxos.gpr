@@ -40,6 +40,7 @@ project SXOS is
       for Switches ("hyphenation.adb") use Proved;
       for Switches ("language_guess.adb") use Proved;
       for Switches ("library_view.adb") use Proved;
+      for Switches ("lockup.adb") use Proved;
       for Switches ("mono_frame.adb") use Proved;
       for Switches ("opf.adb") use Proved;
       for Switches ("page_layout.adb") use Proved;

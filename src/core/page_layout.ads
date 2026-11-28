@@ -49,8 +49,25 @@ is
       Ascent      : Px := 0;            --  top of a line to its baseline
       Indent      : Px := 0;            --  first line of a paragraph
       Para_Gap    : Px := 0;            --  extra space after a paragraph
+      Head_Gap    : Px := 0;            --  extra space before a heading
+                                        --  or a code block
+      --  Code blocks are set on a grid of Code_Adv-wide cells, their
+      --  glyphs drawn at Code_Size (Use_Code_Face).
+      Code_Size   : Positive range 1 .. Max_Size := 1;
+      Code_Adv    : Positive_Px := 1;
       Hyph        : Hyphenation.Trie_Ref := null;   --  none: no patterns
    end record;
+
+   --  What a paragraph is (Xhtml_Text's marks): a heading is set like any
+   --  paragraph but without an indent, after Head_Gap; a code block keeps
+   --  its lines and spaces, breaking only at Code_Break or when a line is
+   --  wider than the column, with no justification and no hyphenation.
+   --  An image (Xhtml_Text.Image_Mark) is one line as tall as the image
+   --  (Line.Height), after Head_Gap; it moves to the next page when it
+   --  does not fit, and one taller than a page is cut to the page.  Its
+   --  line is the text after the mark: "H W src".
+   --  A mark is never part of a line.
+   type Para_Kind is (Normal, Heading, Code, Image);
 
    --  A character of a script set without word spaces inside, or (Korean)
    --  whose lines may break inside a word: Hangul syllables and
@@ -73,6 +90,11 @@ is
      with Pre => Text_Metrics.Size (T) <= Max_Size
                  and then Col_Width <= Max_Px and then Area_Height <= Max_Px;
 
+   --  Code blocks in the face C (monospaced, normally), a little smaller
+   --  than the text.  Without a call, Make sets them in the reading face
+   --  on cells as wide as its '0'.
+   procedure Use_Code_Face (G : in out Geometry; C : Truetype.Font);
+
    --  A + B, or Natural'Last when that overflows.  Widths are sums of font
    --  advances over arbitrary text, so they are added saturating.
    function Add_Sat (A, B : Natural) return Natural is
@@ -92,6 +114,9 @@ is
       Indented   : Boolean := False;
       Para_End   : Boolean := False;   --  the paragraph's last line
       Hyphen     : Boolean := False;   --  ends in a hyphen not in the text
+      Kind       : Para_Kind := Normal;
+      Gap_Before : Px := 0;            --  space above the line (Head_Gap)
+      Height     : Px := 0;            --  an image's height; 0 otherwise
    end record;
 
    --  The greedy line starting at From: as many characters as fit.
