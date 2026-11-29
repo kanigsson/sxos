@@ -42,12 +42,24 @@ is
    --  Positions: (chapter, offset of the page start, 0, 0).
    --  Last book: (the book's key A, key B, 1, 0), or all 0 for none.
 
-   procedure Encode (K : Key; P : Payload; R : out Image);
+   --  The meaning of the on-flash bytes, shared by the encoder and decoder
+   --  contracts. Invalid images decode to the default key and a zero payload.
+   type Decoded_Record is record
+      Valid : Boolean;
+      K     : Key;
+      P     : Payload;
+   end record with Ghost;
+
+   function Contents (R : Image) return Decoded_Record with Ghost;
+
+   procedure Encode (K : Key; P : Payload; R : out Image)
+     with Post => Contents (R) = (True, K, P);
 
    --  Valid is False for a free slot, a torn or corrupt record, or an
    --  unknown kind.
    procedure Decode (R : Image; K : out Key; P : out Payload;
-                     Valid : out Boolean);
+                     Valid : out Boolean)
+     with Post => (Valid, K, P) = Contents (R);
 
    function Is_Free (R : Image) return Boolean is
      (for all B of R => B = 16#FF#);

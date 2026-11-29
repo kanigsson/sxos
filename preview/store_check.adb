@@ -12,6 +12,7 @@ with Ada.Text_IO; use Ada.Text_IO;
 with Ada.Command_Line; use Ada.Command_Line;
 with Interfaces; use Interfaces;
 
+with Bytes;
 with Sim_Flash;
 with Sim_Store;
 with Store_Record;
@@ -51,6 +52,32 @@ procedure Store_Check is
       return P (1);
    end Value;
 
+   --  A fixed record from the documented little-endian format. The last
+   --  four bytes are the CRC-32 of the preceding 28 bytes.
+   procedure Check_Record_Format is
+      use type Bytes.Byte_Array;
+      use type Store_Record.Key;
+      Saved : constant Store_Record.Image :=
+        [16#5A#, 2, 0, 0, 16#12#, 16#34#, 16#56#, 16#78#,
+         16#EF#, 16#CD#, 16#AB#, 16#89#, 0, 0, 0, 0,
+         255, 255, 255, 255, 4, 3, 2, 1,
+         16#44#, 16#33#, 16#22#, 16#11#, 16#69#, 16#4C#, 16#81#, 16#2F#];
+      Key : constant Store_Record.Key := (Store_Record.Settings, 16#7856_3412#, 16#89AB_CDEF#);
+      Data : constant Store_Record.Payload := [0, Unsigned_32'Last, 16#0102_0304#, 16#1122_3344#];
+      Image : Store_Record.Image;
+      Got_Key : Store_Record.Key;
+      Got_Data : Store_Record.Payload;
+      Valid : Boolean;
+   begin
+      Store_Record.Encode (Key, Data, Image);
+      pragma Assert (Image = Saved);
+      Store_Record.Decode (Saved, Got_Key, Got_Data, Valid);
+      pragma Assert (Valid and then Got_Key = Key and then Got_Data = Data);
+      Image (31) := Image (31) xor 1;
+      Store_Record.Decode (Image, Got_Key, Got_Data, Valid);
+      pragma Assert (not Valid);
+   end Check_Record_Format;
+
    procedure Must_Mount is
       Ok : Boolean;
    begin
@@ -86,6 +113,7 @@ procedure Store_Check is
    end Put_New;
 
 begin
+   Check_Record_Format;
    Random_Keys.Reset (KG, 7);
 
    --  1. No failures, 100 keys, a remount every 97 puts.
