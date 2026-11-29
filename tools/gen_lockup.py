@@ -102,7 +102,13 @@ is
 
    Row_Bytes : constant := (Width + 7) / 8;
 
-   Data : constant Byte_Array (0 .. Row_Bytes * Height - 1) :=
+   subtype Bitmap is Byte_Array (0 .. Row_Bytes * Height - 1);
+   Data : constant Bitmap;
+
+private
+   --  Drawing needs the bounds of the bitmap, independently of its artwork.
+   pragma Annotate (GNATprove, Hide_Info, "Private_Part");
+   Data : constant Bitmap :=
      (
 {("," + chr(10)).join(lines)});
 end Lockup.Bits;
