@@ -9,6 +9,9 @@ is
    Touching : Boolean := False;
    Home_Down : Boolean := False;
 
+   function Contact_Held return Boolean is (Touching);
+   function Home_Held return Boolean is (Home_Down);
+
    procedure Find_Controller (Addr : out Bytes.Byte)
      with Pre => not Touch_IO.Selected,
           Post => not Touch_IO.Selected and then Addr <= 127
