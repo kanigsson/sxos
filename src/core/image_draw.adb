@@ -1,7 +1,6 @@
 package body Image_Draw
   with SPARK_Mode => On
 is
-   Max_Dim : constant := 2**14;
 
    procedure Header
      (Data   : String;
@@ -16,37 +15,41 @@ is
         (B in ' ' | ASCII.HT | ASCII.LF | ASCII.CR);
 
       --  Skip white space and comments, then read a number of at most five
-      --  digits.  Good is False when there is none.
-      procedure Number (N : out Natural; Good : out Boolean) is
+      --  digits.  Reject missing or longer numbers.
+      procedure Number (N : out Natural; Good : out Boolean)
+        with Pre => Data'Last < Natural'Last - 1
+                    and then P in Data'First .. Data'Last + 1,
+             Post => P in P'Old .. Data'Last + 1
+      is
          Digits_Read : Natural := 0;
       begin
-         N := 0;
-         Good := False;
          while P <= Data'Last loop
+            pragma Loop_Invariant (P in P'Loop_Entry .. Data'Last);
             pragma Loop_Variant (Increases => P);
             if Is_White (Data (P)) then
-               exit when P = Natural'Last;
                P := P + 1;
             elsif Data (P) = '#' then
+               P := P + 1;
                while P <= Data'Last and then Data (P) /= ASCII.LF loop
+                  pragma Loop_Invariant (P in P'Loop_Entry .. Data'Last);
                   pragma Loop_Variant (Increases => P);
-                  exit when P = Natural'Last;
                   P := P + 1;
                end loop;
-               exit when P > Data'Last or else P = Natural'Last;
             else
                exit;
             end if;
          end loop;
-         while P <= Data'Last
-           and then Data (P) in '0' .. '9'
-           and then Digits_Read < 5
-         loop
+         N := 0;
+         while P <= Data'Last and then Data (P) in '0' .. '9' loop
+            pragma Loop_Invariant (P in P'Loop_Entry .. Data'Last);
+            pragma Loop_Invariant (Digits_Read <= 5 and then N < 10**Digits_Read);
             pragma Loop_Variant (Increases => P);
-            pragma Loop_Invariant (N < 10**Digits_Read);
+            if Digits_Read = 5 then
+               Good := False;
+               return;
+            end if;
             N := N * 10 + (Character'Pos (Data (P)) - Character'Pos ('0'));
             Digits_Read := Digits_Read + 1;
-            exit when P = Natural'Last;
             P := P + 1;
          end loop;
          Good := Digits_Read > 0;
@@ -95,27 +98,35 @@ is
    is
       W, H, Pixels : Natural;
       Cols, Rows   : Natural;
-      X0           : Integer;
-      --  Each pixel's dithering error, times 16, for this row and the next.
-      type Error_Row is array (-1 .. Mono_Frame.Width) of Integer;
-      Cur, Nxt     : Error_Row := (others => 0);
-      Ink, Want    : Integer;
-      Level        : Natural;
-      Err          : Integer;
+      X0, Margin   : Natural;
+      --  The previous row's quantization errors. Before replacing an entry,
+      --  save it for the pixel to the right. The extra entry supplies zero error at the right edge.
+      subtype Error_Value is Integer range -510 .. 510;
+      Errors : array (0 .. Mono_Frame.Width) of Error_Value := (others => 0);
+      Above_Left, West : Error_Value;
+      Ink, Want : Integer;
+      Level : Natural;
    begin
       Header (Data, W, H, Pixels, Ok);
       if not Ok then
          return;
       end if;
+      Margin := (if Width > W then (Width - W) / 2 else 0);
+      if Top >= Mono_Frame.Height or else Left >= Mono_Frame.Width
+        or else Margin >= Mono_Frame.Width - Left
+      then
+         return;
+      end if;
+      X0 := Left + Margin;
       Cols := Natural'Min (W, Mono_Frame.Width);
-      Rows := Natural'Min (H, Max_H);
-      X0 := Left + (if Width > W then (Width - W) / 2 else 0);
+      Rows := Natural'Min (H, Natural'Min (Max_H, Mono_Frame.Height - Top));
       for Y in 0 .. Rows - 1 loop
-         Nxt := (others => 0);
+         Above_Left := 0;
+         West := 0;
          for X in 0 .. Cols - 1 loop
-            --  Darkness 0 (white) .. 255 (black), with the error owed.
+            --  Floyd-Steinberg weights from the west and the three pixels above.
             Ink := 255 - Character'Pos (Data (Pixels + Y * W + X))
-              + Cur (X) / 16;
+              + (7 * West + Above_Left + 5 * Errors (X) + 3 * Errors (X + 1)) / 16;
             Ink := Integer'Max (-255, Integer'Min (510, Ink));
             if Grey then
                Level := Natural (Integer'Max (0, Integer'Min (3, (Ink + 42) / 85)));
@@ -124,13 +135,9 @@ is
                Level := (if Ink >= 128 then 3 else 0);
                Want := Level * 85;
             end if;
-            Err := (Ink - Want) * 16;
-            if X + 1 < Cols then
-               Cur (X + 1) := Cur (X + 1) + Err * 7 / 16;
-            end if;
-            Nxt (X - 1) := Nxt (X - 1) + Err * 3 / 16;
-            Nxt (X) := Nxt (X) + Err * 5 / 16;
-            Nxt (X + 1) := Nxt (X + 1) + Err / 16;
+            Above_Left := Errors (X);
+            West := Ink - Want;
+            Errors (X) := West;
             if Level > 0 then
                declare
                   PX : constant Integer := X0 + X;
@@ -144,7 +151,6 @@ is
                end;
             end if;
          end loop;
-         Cur := Nxt;
       end loop;
    end Draw;
 

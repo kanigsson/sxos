@@ -9,13 +9,18 @@ with Mono_Frame;
 package Image_Draw
   with SPARK_Mode => On
 is
+   Max_Dim : constant := 2**14;
+
    --  The size Data says it has, and where its pixels start; Ok is False
    --  when Data is not such a PGM, or is shorter than its pixels.
    procedure Header
      (Data   : String;
       W, H   : out Natural;
       Pixels : out Natural;
-      Ok     : out Boolean);
+      Ok     : out Boolean)
+     with Post => (if Ok then W in 1 .. Max_Dim and then H in 1 .. Max_Dim
+                   and then Pixels in Data'Range
+                   and then W * H - 1 <= Data'Last - Pixels);
 
    --  Draw the PGM in Data centred between Left and Left + Width, its top
    --  at Top, at most Max_H rows of it.  Ok is False (and nothing drawn)

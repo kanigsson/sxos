@@ -40,6 +40,7 @@ project SXOS is
       for Switches ("int_flash.adb") use Proved;
       for Switches ("bytes.ads") use Proved;
       for Switches ("deflate.adb") use Proved;
+      for Switches ("image_draw.adb") use Proved;
       for Switches ("inflate_files.adb") use Proved;
       for Switches ("fallback.adb") use Proved;
       for Switches ("font_catalog.adb") use Proved;
