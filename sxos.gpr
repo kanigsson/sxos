@@ -56,6 +56,7 @@ project SXOS is
       for Switches ("mono_frame.adb") use Proved;
       for Switches ("opf.adb") use Proved;
       for Switches ("power.adb") use Proved;
+      for Switches ("page_layout.adb") use Proved;
       for Switches ("plain_text.adb") use Proved;
       for Switches ("reader.adb") use Proved;
       for Switches ("reader_view.adb") use Proved;

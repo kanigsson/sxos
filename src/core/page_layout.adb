@@ -63,9 +63,9 @@ is
    --  The height an image paragraph gives, the digits Text (From ..) up to
    --  a space (0 when there are none); at most Max_Px.
    function Image_Height (Text : String; From, To : Positive) return Px
-     with Pre => Text'First = 1 and then To <= Text'Last + 1
+     with Pre => Text'First = 1 and then To - 1 <= Text'Last
    is
-      H : Natural := 0;
+      H : Px := 0;
    begin
       for K in From .. Natural'Min (To - 1, Text'Last) loop
          exit when Text (K) not in '0' .. '9';
@@ -92,10 +92,12 @@ is
       Cont : Boolean;
       L    : out Line)
      with Pre  => Text'First = 1 and then Text'Last < Positive'Last
-                  and then From <= PE and then PE <= Text'Last + 1,
+                  and then From <= Text'Last and then From <= PE
+                  and then PE <= Text'Last + 1,
           Post => L.First = From and then L.Next > From
                   and then L.Next <= Text'Last + 1
                   and then L.Last <= Text'Last
+                  and then (if not L.Para_End then L.Next <= PE)
    is
       All_Cells : constant Positive :=
         Positive'Max (1, G.Col_Width / G.Code_Adv);
@@ -114,7 +116,7 @@ is
    begin
       L := (First      => From,
             Last       => From - 1,
-            Next       => Positive'Min (From + 1, Text'Last + 1),
+            Next       => From + 1,
             Width      => 0,
             Spaces     => 0,
             Indented   => Cont,
@@ -125,6 +127,7 @@ is
             Height     => 0);
       while Q < PE loop
          pragma Loop_Invariant (Q in From .. PE - 1 and then N <= Cells);
+         pragma Loop_Invariant (Sp_Cells <= Cells and then N <= Q - From);
          pragma Loop_Variant (Increases => Q);
          if Text (Q) = Code_Break then
             L.Last := Q - 1;
@@ -146,27 +149,21 @@ is
             L.Para_End := False;
             return;
          end if;
-         if Text (Q) = ' ' then
+         Q2 := Q;
+         UTF8.Next_Code (Text, Q2, C);
+         if Q2 = Q + 1 and then C = Character'Pos (' ') then
             if Seen_Text then
-               Sp_Next := Q + 1;
+               Sp_Next := Q2;
                Sp_Cells := N + 1;
             end if;
          else
             Seen_Text := True;
          end if;
-         Q2 := Q;
-         UTF8.Next_Code (Text, Q2, C);
-         if Q2 > PE then
-            Q2 := PE;
-         end if;
          N := Natural'Min (Cells, N + 1);
-         Q := Positive'Max (Q2, Q + 1);
+         Q := Positive'Min (Q2, PE);
       end loop;
       L.Last := PE - 1;
       L.Next := (if PE > Text'Last then Text'Last + 1 else PE + 1);
-      if L.Next <= From then
-         L.Next := Positive'Min (From + 1, Text'Last + 1);
-      end if;
       L.Width := N * G.Code_Adv;
    end Break_Code_Line;
 
@@ -944,7 +941,7 @@ is
       Body_S : Positive;   --  the paragraph's first byte after its mark
       Kind   : Para_Kind;
       G_Para : Geometry;   --  G, or G without the indent for a heading
-      Gap    : Natural;
+      Gap    : Px;
       Y      : Natural := 0;
       I, J   : Natural;
       Steps  : Natural;
@@ -957,7 +954,9 @@ is
       loop
          pragma Loop_Invariant (P in Start .. Text'Last);
          pragma Loop_Invariant (N < Max_Page_Lines);
-         pragma Loop_Invariant (if N > 0 then Count = N);
+         pragma Loop_Invariant
+           (if N > 0 then Count = N and then W.Lines (N).Next = P
+            and then P > Start and then Y + G.Line_Height <= G.Area_Height);
          pragma Loop_Invariant (Y <= G.Area_Height);
          pragma Loop_Variant (Increases => P);
 
@@ -1069,6 +1068,7 @@ is
             loop
                pragma Loop_Invariant (P in P'Loop_Entry .. Text'Last);
                pragma Loop_Invariant (P >= Start);
+               pragma Loop_Invariant (if Kind = Code then P <= PE);
                pragma Loop_Invariant (N < Max_Page_Lines);
                pragma Loop_Invariant (if N > 0 then Count = N);
                pragma Loop_Invariant (Y <= G.Area_Height);
