@@ -36,6 +36,7 @@ project SXOS is
       for Switches ("bitmap_text.adb") use Proved;
       for Switches ("book_source.adb") use Proved;
       for Switches ("card.adb") use Proved;
+      for Switches ("card_library.ads") use Proved;
       for Switches ("int_flash.adb") use Proved;
       for Switches ("bytes.ads") use Proved;
       for Switches ("deflate.adb") use Proved;
@@ -50,6 +51,7 @@ project SXOS is
       for Switches ("hyphenation-storage.adb") use Proved;
       for Switches ("hyphen_loader.adb") use Proved;
       for Switches ("language_guess.adb") use Proved;
+      for Switches ("library_view.adb") use Proved;
       for Switches ("mono_frame.adb") use Proved;
       for Switches ("opf.adb") use Proved;
       for Switches ("power.adb") use Proved;

@@ -256,7 +256,7 @@ make_image([
 ], out / 'book-states.img')
 
 
-def rectangle_font(width, height):
+def rectangle_font(width, height, line_gap=0):
     """Small sfnt mapping printable ASCII to a rectangle, for app tests."""
     groups = list(range(32, 127))
     cmap_length = 12 + 16 + 12 * len(groups)
@@ -275,7 +275,7 @@ def rectangle_font(width, height):
         data[p:p + 4] = tag.encode()
         u32(p + 8, start)
         u32(p + 12, length)
-    for at, value in [(146, 256), (178, 1), (188, 2), (196, height),
+    for at, value in [(146, 256), (178, 1), (188, 2), (196, height), (200, line_gap),
                       (226, 1), (228, width + 4), (244, 1), (250, width),
                       (252, height), (254, 3), (264, width), (268, -width),
                       (274, height), (282, 1), (284, 3), (286, 10), (292, 12)]:
@@ -298,8 +298,13 @@ make_image(app_books, out / 'application.img', [('Fonts', app_fonts)])
 make_image([], out / 'application-empty.img', [('Fonts', app_fonts)])
 
 # Same basename and size exercise the folder component of persisted keys.
-make_image([('same.txt', b'Root book.'), ('spare.txt', b'Extra.')],
-           out / 'application-folders.img',
-           [('Fonts', app_fonts), ('Books/FICTION', [('same.txt', b'Nest book.')])])
+folder_root = [('same.txt', b'Root book.'), ('spare.txt', b'Extra.')]
+fiction = ('Books/FICTION', [('same.txt', b'Nest book.')])
+make_image(folder_root, out / 'application-folders.img', [('Fonts', app_fonts), fiction])
+
+# At 28 px this font puts the first folder arrow's centre below the screen
+# while its top three rows are still visible.
+tall_rows = [('Fixture-Regular.ttf', rectangle_font(110, 200, line_gap=13_330))]
+make_image(folder_root, out / 'application-tall-rows.img', [('Fonts', tall_rows), fiction])
 
 print(out)

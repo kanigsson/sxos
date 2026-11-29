@@ -7,16 +7,11 @@ is
    procedure Scan_Books
      (V : in out FS.Volume; L : out Shelf.List; Status : out Scan_Status)
    is
-      Dir   : FS.File;
-      Found : Boolean;
-      Walk_Ok : Boolean;
-      Sub_Ok  : Boolean;
-      Books : Shelf.List;
-      Folders : Shelf.Count_Type;
-
-      --  The folder being walked (the second pass).
-      Cur      : String (1 .. Shelf.Max_Name) := (others => ' ');
-      Cur_Last : Shelf.Name_Length := 0;
+      Dir          : FS.File;
+      Found        : Boolean;
+      Walk_Ok, Sub_Ok : Boolean;
+      Root_Entries : Shelf.List;
+      Folder       : Shelf.Book;
 
       --  Names starting with '.' are hidden: macOS's "._x.epub" resource
       --  forks, ".Trashes", ".Spotlight-V100".
@@ -31,44 +26,46 @@ is
          elsif FS.Is_Directory (F) then
             --  Whole names only: a cut folder name would open nothing.
             if Name'Length < Shelf.Max_Name then
-               Shelf.Add (Books, Name & "/", 0);
+               Shelf.Add (Root_Entries, Name & "/", 0);
             end if;
          elsif Shelf.Is_Book_Name (Name) then
-            Shelf.Add (Books, Name, FS.Size (F));
+            Shelf.Add (Root_Entries, Name, FS.Size (F));
          end if;
       end Add;
 
-      procedure Add_In (Name : String; F : FS.File; Stop : out Boolean) is
+      procedure Add_In (Name : String; F : FS.File; Stop : out Boolean)
+        with Post => not Stop
+      is
       begin
          Stop := False;
          if not Hidden (Name)
            and then not FS.Is_Directory (F)
            and then Shelf.Is_Book_Name (Name)
-           and then Name'Length <= Shelf.Max_Name - 1 - Cur_Last
+           and then Name'Length <= Shelf.Max_Name - Folder.Last
          then
-            Shelf.Add (Books, Cur (1 .. Cur_Last) & "/" & Name, FS.Size (F));
+            --  The stored folder name includes its trailing slash.
+            Shelf.Add (L, Folder.Name (1 .. Folder.Last) & Name, FS.Size (F));
          end if;
       end Add_In;
 
       procedure Walk is new FS.Iterate (Add);
       procedure Walk_In is new FS.Iterate (Add_In);
    begin
-      Shelf.Clear (Books);
+      Shelf.Clear (Root_Entries);
       FS.Open (V, Books_Folder, Dir, Found);
       if not Found or else not FS.Is_Directory (Dir) then
-         L := Books;
+         L := Root_Entries;
          Status := No_Folder;
          return;
       end if;
       Walk (V, Dir, Walk_Ok);
 
-      --  One level down: the books in each folder found above.
-      Folders := Books.Count;
-      for I in 1 .. Folders loop
-         if Shelf.Is_Folder (Books, I) then
-            Cur_Last := Books.Books (I).Last - 1;
-            Cur (1 .. Cur_Last) := Books.Books (I).Name (1 .. Cur_Last);
-            FS.Open (V, Books_Folder & "/" & Cur (1 .. Cur_Last), Dir, Found);
+      --  Visit only the root entries as child books are appended to L.
+      L := Root_Entries;
+      for I in 1 .. Root_Entries.Count loop
+         if Shelf.Is_Folder (Root_Entries, I) then
+            Folder := Root_Entries.Books (I);
+            FS.Open (V, Books_Folder & "/" & Folder.Name (1 .. Folder.Last), Dir, Found);
             if Found and then FS.Is_Directory (Dir) then
                Walk_In (V, Dir, Sub_Ok);
                Walk_Ok := Walk_Ok and then Sub_Ok;
@@ -76,8 +73,7 @@ is
          end if;
       end loop;
 
-      Shelf.Sort (Books);
-      L := Books;
+      Shelf.Sort (L);
       Status := (if Walk_Ok then OK else Read_Error);
    end Scan_Books;
 

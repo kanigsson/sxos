@@ -376,6 +376,7 @@ is
                return;
             end if;
             for Slot in 0 .. Block_Size / 32 - 1 loop
+               pragma Loop_Invariant (Slot * 32 + 31 < Block_Size);
                declare
                   I    : constant Natural := Slot * 32;
                   Attr : constant Bytes.Byte := V.Buf (I + 11);

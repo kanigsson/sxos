@@ -86,13 +86,17 @@ begin
       Put_Line ("application: startup failure handled (" & Scenario & ")");
       return;
    end if;
-   if Scenario in "folders" | "resume-folder" then
-      if Scenario = "folders" then
+   if Scenario in "folders" | "tall-rows" | "resume-folder" then
+      if Scenario /= "resume-folder" then
          pragma Assert (Application.Current_Mode = Application.Library and Application.Book_Count = 3);
          Tap (100, 60); -- enter FICTION
          pragma Assert (Application.Book_Count = 2 and Application.Selected_Book = 1);
          Tap (100, 60); -- up entry
          pragma Assert (Application.Book_Count = 3 and Application.Selected_Book = 1);
+         if Scenario = "tall-rows" then
+            Put_Line ("application: tall-rows passed");
+            return;
+         end if;
          Tap (100, 60);
          Tap (100, 105); -- select then open its book
          Tap (100, 105);

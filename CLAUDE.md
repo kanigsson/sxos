@@ -16,8 +16,8 @@ Only what is not guessable from the tree is recorded here.
   backup locations, device serials). Referring to sibling checkouts such as
   `../ada_esp32s3` is fine.
 - **SPARK silver.** Prove data-transforming units (parsers, layout, UI state,
-  framebuffer maths) free of run-time errors at `--level=2`. Folder
-  scanning and rendering are among the reader additions with open checks. Never
+  framebuffer maths) free of run-time errors at `--level=2`. Pagination
+  and picture rendering are among the reader additions with open checks. Never
   make a run green by suppressing a check; the only suppressions are
   flow warnings about deliberately ignored `out` values, each with a
   `Reason`. Portable processing units, including `Application`, are SPARK.
@@ -336,6 +336,8 @@ its stale unsaved-position flag, and can reopen after the card recovers.
 With `FIXTURES/application-folders.img`, the `folders` and `resume-folder`
 scenarios check subfolder navigation and boot restoration of a nested book
 whose basename and size match a root book.
+Run `preview/obj/application_check FIXTURES/application-tall-rows.img tall-rows`
+to exercise both folder arrows with a font that puts their centres below the screen.
 Application checks run with contracts enabled, including font/book index bounds,
 reader availability, touch/display session state and screen transitions.
 

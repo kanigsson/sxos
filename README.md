@@ -5,7 +5,7 @@ UC8279 panel, microSD, GT911 touch), written in Ada on a bare-metal runtime:
 no ESP-IDF, no FreeRTOS, no Wi-Fi. The portable core targets SPARK silver
 (absence of run-time errors). GNATprove checks the application, device
 protocols, storage, parsing and rendering. The reader additions still have
-open checks, including folder scanning and picture rendering. Small Ada
+open checks, including pagination and picture rendering. Small Ada
 adapters handle hardware access. Native tests exercise the same application
 and core against models of the hardware.
 

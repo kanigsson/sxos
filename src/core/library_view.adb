@@ -60,11 +60,15 @@ is
       Left  : Boolean;
       Black : Boolean)
      with Pre => X in 0 .. Mono_Frame.Width
-                 and then CY in 0 .. Mono_Frame.Height
    is
       Half : constant := 8;
       W    : Natural;
    begin
+      --  A tall font can centre the mark below the screen. Keep any rows
+      --  that overlap the frame and let Fill_Rect clip them.
+      if CY < -Half or else CY > Mono_Frame.Height - 1 + Half then
+         return;
+      end if;
       for Row in -Half .. Half loop
          W := Half - abs Row;
          Mono_Frame.Fill_Rect

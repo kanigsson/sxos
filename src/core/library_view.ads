@@ -47,6 +47,7 @@ is
       Batt     : Status_Bar.Battery;
       Message  : String := "No books in /Books";
       Heading  : String := Title)
-     with Pre => Message'Last < Positive'Last;
+     with Pre => Message'Last < Positive'Last
+                 and then Heading'Last < Positive'Last - 3;
 
 end Library_View;
