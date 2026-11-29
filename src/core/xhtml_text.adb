@@ -349,6 +349,35 @@ is
         and then (for all K in Src.First .. Src.Last => Doc (K) > ' ');
    end Image_Of;
 
+   --  An image descriptor is stored as a whole, in the order used by layout.
+   procedure Append_Image
+     (Height, Width, Source : String; Output : in out String; Last : in out Natural)
+     with Pre => Output'First = 1 and then Output'Last < Natural'Last
+                 and then Last <= Output'Last,
+          Post => Last in Last'Old .. Output'Last
+   is
+      procedure Append (S : String)
+        with Pre => Output'First = 1 and then Output'Last < Natural'Last
+                    and then Last <= Output'Last and then S'Length <= Output'Last - Last,
+             Post => Last = Last'Old + S'Length
+      is
+      begin
+         Output (Last + 1 .. Last + S'Length) := S;
+         Last := Last + S'Length;
+      end Append;
+      Need : constant Long_Long_Integer :=
+        Long_Long_Integer (Height'Length) + Long_Long_Integer (Width'Length)
+        + Long_Long_Integer (Source'Length) + 2;
+   begin
+      if Need <= Long_Long_Integer (Output'Last - Last) then
+         Append (Height);
+         Append (" ");
+         Append (Width);
+         Append (" ");
+         Append (Source);
+      end if;
+   end Append_Image;
+
    procedure Convert
      (Input  : String;
       Output : out String;
@@ -392,7 +421,7 @@ is
       Id            : Span;
 
       --  Emit the separator owed before the next piece of text.
-      procedure Emit_Separator is
+      procedure Emit_Separator (Break_After : Boolean := False) is
       begin
          if Last > 0 and then Last < Output'Last then
             if Pending_Break then
@@ -424,7 +453,7 @@ is
                Pending_Lines := Pending_Lines - 1;
             end loop;
          end if;
-         Pending_Break := False;
+         Pending_Break := Break_After;
          Pending_Space := False;
          Pending_Mark := ASCII.NUL;
          Pending_Lines := 0;
@@ -500,29 +529,15 @@ is
                declare
                   Src, Wid, Hgt : Span;
                   Ok_Img        : Boolean;
-                  Need          : Natural;
                begin
                   Image_Of (Input, Tag, Src, Wid, Hgt, Ok_Img);
                   if Ok_Img then
-                     Need := (Hgt.Last - Hgt.First + 1) + (Wid.Last - Wid.First + 1)
-                       + (Src.Last - Src.First + 1) + 2;
                      Pending_Break := True;
                      Pending_Mark := Image_Mark;
-                     Emit_Separator;
-                     if Output'Last - Last > Need then
-                        Output (Last + 1 .. Last + (Hgt.Last - Hgt.First + 1)) :=
-                          Input (Hgt.First .. Hgt.Last);
-                        Last := Last + (Hgt.Last - Hgt.First + 1) + 1;
-                        Output (Last) := ' ';
-                        Output (Last + 1 .. Last + (Wid.Last - Wid.First + 1)) :=
-                          Input (Wid.First .. Wid.Last);
-                        Last := Last + (Wid.Last - Wid.First + 1) + 1;
-                        Output (Last) := ' ';
-                        Output (Last + 1 .. Last + (Src.Last - Src.First + 1)) :=
-                          Input (Src.First .. Src.Last);
-                        Last := Last + (Src.Last - Src.First + 1);
-                     end if;
-                     Pending_Break := True;
+                     Emit_Separator (Break_After => True);
+                     Append_Image (Input (Hgt.First .. Hgt.Last),
+                                   Input (Wid.First .. Wid.Last),
+                                   Input (Src.First .. Src.Last), Output, Last);
                   end if;
                end;
             end if;

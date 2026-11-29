@@ -73,6 +73,7 @@ project SXOS is
       for Switches ("truetype-identity.adb") use Proved;
       for Switches ("truetype-raster.adb") use Proved;
       for Switches ("utf8.adb") use Proved;
+      for Switches ("xhtml_text.adb") use Proved;
       for Switches ("x4_display.adb") use Proved;
       for Switches ("x4_touch.adb") use Proved;
       for Switches ("x4_font.ads") use Proved;
