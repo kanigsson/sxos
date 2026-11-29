@@ -26,8 +26,9 @@ control.
 
 ## Constraints
 
-- Data-transforming code targets **SPARK silver**. The firmware keeps
-  run-time checks enabled for reader features with outstanding proofs.
+- The portable data-processing units meet **SPARK silver**. The firmware
+  uses the proved-unit compiler switches in `sxos.gpr` for the reader
+  layout, image conversion and rendering code.
 - The text engine (`Glyphs`, `Truetype`, `Truetype.Raster`, `Text_Raster`) is
   **copied into sxos** from `../epd_common` and owned here; sxos may diverge.
   The runtime and HAL still come from `../ada_esp32s3`.

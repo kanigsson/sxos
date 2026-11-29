@@ -2,12 +2,11 @@
 
 A minimal e-reader firmware for the Xteink X4 Pro (ESP32-S3R8, 800×480 1 bpp
 UC8279 panel, microSD, GT911 touch), written in Ada on a bare-metal runtime:
-no ESP-IDF, no FreeRTOS, no Wi-Fi. The portable core targets SPARK silver
+no ESP-IDF, no FreeRTOS, no Wi-Fi. The portable core meets SPARK silver
 (absence of run-time errors). GNATprove checks the application, device
-protocols, storage, parsing and rendering. The reader additions still have
-open checks, including pagination and picture rendering. Small Ada
-adapters handle hardware access. Native tests exercise the same application
-and core against models of the hardware.
+protocols, storage, parsing and rendering, including XHTML conversion,
+pagination and PGM pictures. Small Ada adapters handle hardware access.
+Native tests exercise the same application and core against models of the hardware.
 
 ## Features
 

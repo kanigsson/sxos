@@ -16,8 +16,7 @@ Only what is not guessable from the tree is recorded here.
   backup locations, device serials). Referring to sibling checkouts such as
   `../ada_esp32s3` is fine.
 - **SPARK silver.** Prove data-transforming units (parsers, layout, UI state,
-  framebuffer maths) free of run-time errors at `--level=2`. Pagination
-  and picture rendering are among the reader additions with open checks. Never
+  framebuffer maths) free of run-time errors at `--level=2`. Never
   make a run green by suppressing a check; the only suppressions are
   flow warnings about deliberately ignored `out` values, each with a
   `Reason`. Portable processing units, including `Application`, are SPARK.
@@ -110,6 +109,10 @@ ESP_FLASH_MONITOR=1 timeout -s INT 60 ./flash.sh /dev/ttyACM0
   `Sim_Store`). Avoid `-j0`: on a 32-core host it once left
   gprbuild spinning in phase 2.
 - Never compile with `-gnatW8`: text is raw UTF-8 in `String`.
+
+`preview/obj/reader_features_check` checks exact-fit XHTML image descriptors,
+code and heading pagination, oversized images, malformed PGM headers and
+clipped dithering in both mono and grey. It needs no fixtures.
 
 ## Display proof and native test
 
