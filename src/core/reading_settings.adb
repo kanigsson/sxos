@@ -29,13 +29,4 @@ is
       return 0;
    end Find_Face;
 
-   function To_Payload (V : Values) return Store_Record.Payload is
-     (Unsigned_32 (V.Size), V.Face, (if V.Grey then 1 else 0), 0);
-
-   function From_Payload (P : Store_Record.Payload) return Values is
-     ((Size => (if P (1) in Min_Size .. Max_Size then Size_Type (P (1))
-                else Default_Size),
-       Face => P (2),
-       Grey => P (3) = 1));
-
 end Reading_Settings;

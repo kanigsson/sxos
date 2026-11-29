@@ -43,10 +43,17 @@ is
      return Font_Catalog.Count_Type
      with Post => Find_Face'Result <= L.Count;
 
-   --  (size, face hash, 1 if grey else 0, 0)
-   function To_Payload (V : Values) return Store_Record.Payload;
+   --  Invalid sizes fall back to Default_Size. Keep the stored face hash,
+   --  enable grey only for 1, and ignore the reserved fourth word.
+   function From_Payload (P : Store_Record.Payload) return Values is
+     ((Size => (if P (1) in Min_Size .. Max_Size then Size_Type (P (1))
+                else Default_Size),
+       Face => P (2),
+       Grey => P (3) = 1));
 
-   --  A payload out of range gives the defaults.
-   function From_Payload (P : Store_Record.Payload) return Values;
+   --  The stored representation is (size, face hash, grey flag, 0).
+   function To_Payload (V : Values) return Store_Record.Payload is
+     (Unsigned_32 (V.Size), V.Face, (if V.Grey then 1 else 0), 0)
+     with Post => From_Payload (To_Payload'Result) = V;
 
 end Reading_Settings;
