@@ -56,6 +56,7 @@ is
       and then (if Current = 0 then Pages = 0 and then Shown = 0
                 else Shown in 1 .. Natural'Max (1, Pages))
       and then (if Opened then Current > 0)
+      and then Page_Layout.Ordered_Starts (Starts.all, Pages)
       and then (if Pages > 0 then Text_Last > 0
                 and then (for all I in 1 .. Pages => Starts (I) <= Text_Last)));
 

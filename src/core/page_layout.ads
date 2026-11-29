@@ -231,11 +231,15 @@ is
                   and then (if not Complete then Count = Starts'Length)
                   and then (for all I in 1 .. Count => Starts (I) <= Text'Last);
 
-   --  The page (1 .. Count) that contains byte Offset.
+   --  The last recorded start at or before Offset, including when the
+   --  offset goes beyond the recorded pages.
    function Page_Of
      (Starts : Offset_Array; Count : Positive; Offset : Positive)
       return Positive
-     with Pre  => Starts'First = 1 and then Count <= Starts'Last,
-          Post => Page_Of'Result <= Count;
+     with Pre  => Ordered_Starts (Starts, Count),
+          Post => Page_Of'Result <= Count
+                  and then Starts (Page_Of'Result) <= Offset
+                  and then (if Page_Of'Result < Count
+                            then Offset < Starts (Page_Of'Result + 1));
 
 end Page_Layout;

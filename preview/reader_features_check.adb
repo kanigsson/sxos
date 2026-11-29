@@ -113,10 +113,15 @@ procedure Reader_Features_Check is
       Page_Layout.Paginate (T, F, One_Line, Paragraphs, W, Starts, Pages, Complete);
       pragma Assert (Complete and then Pages = 3
                      and then Starts (1) = 1 and then Starts (2) = 4 and then Starts (3) = 7);
+      for Offset in Paragraphs'Range loop
+         pragma Assert (Page_Layout.Page_Of (Starts, Pages, Offset) = 1 + (Offset - 1) / 3);
+      end loop;
       Page_Layout.Paginate
         (T, F, One_Line, Paragraphs, W, Starts (1 .. 2), Pages, Complete);
       pragma Assert (not Complete and then Pages = 2
                      and then Starts (1) = 1 and then Starts (2) = 4);
+      pragma Assert (Page_Layout.Page_Of (Starts, Pages, 7) = 2
+                     and then Page_Layout.Page_Of (Starts, Pages, Positive'Last) = 2);
    end Check_Layout;
 begin
    Check_Layout;

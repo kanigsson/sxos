@@ -1184,6 +1184,8 @@ is
       --  The last page whose start is at or before Offset.
       while Lo < Hi loop
          pragma Loop_Invariant (Lo <= Hi and then Hi <= Count);
+         pragma Loop_Invariant (Starts (Lo) <= Offset);
+         pragma Loop_Invariant (if Hi < Count then Offset < Starts (Hi + 1));
          pragma Loop_Variant (Decreases => Hi - Lo);
          Mid := Lo + (Hi - Lo + 1) / 2;
          if Starts (Mid) <= Offset then
