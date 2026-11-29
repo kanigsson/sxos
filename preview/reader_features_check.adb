@@ -90,6 +90,11 @@ procedure Reader_Features_Check is
         (Col_Width => 2, Area_Height => 3, Head_Gap => 1, others => <>);
       W : Page_Layout.Workspace;
       Count : Positive;
+      Paragraphs : constant String := "aa" & ASCII.LF & "bb" & ASCII.LF & "cc";
+      One_Line : constant Page_Layout.Geometry := (Col_Width => 80, others => <>);
+      Starts : Page_Layout.Offset_Array (1 .. 3);
+      Pages : Natural;
+      Complete : Boolean;
       Ok : Boolean;
    begin
       Truetype.Open (Cache_Test_Fonts.Rectangle (600, 700), F, Ok);
@@ -103,6 +108,15 @@ procedure Reader_Features_Check is
       Page_Layout.Page_Lines (T, F, G, Picture, 1, W, Count);
       pragma Assert (Count = 1 and then W.Lines (1).Height = G.Area_Height
                      and then W.Lines (1).Next = Picture'Last + 1);
+      Page_Layout.Paginate (T, F, One_Line, "", W, Starts, Pages, Complete);
+      pragma Assert (Complete and then Pages = 0);
+      Page_Layout.Paginate (T, F, One_Line, Paragraphs, W, Starts, Pages, Complete);
+      pragma Assert (Complete and then Pages = 3
+                     and then Starts (1) = 1 and then Starts (2) = 4 and then Starts (3) = 7);
+      Page_Layout.Paginate
+        (T, F, One_Line, Paragraphs, W, Starts (1 .. 2), Pages, Complete);
+      pragma Assert (not Complete and then Pages = 2
+                     and then Starts (1) = 1 and then Starts (2) = 4);
    end Check_Layout;
 begin
    Check_Layout;

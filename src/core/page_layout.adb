@@ -1157,7 +1157,8 @@ is
       Complete := True;
       W.Cached := False;
       while P <= Text'Last loop
-         pragma Loop_Invariant (Count <= Starts'Last);
+         pragma Loop_Invariant (Ordered_Starts (Starts, Count));
+         pragma Loop_Invariant (if Count = 0 then P = 1 else Starts (Count) < P);
          pragma Loop_Invariant
            (for all I in 1 .. Count => Starts (I) <= Text'Last);
          pragma Loop_Variant (Increases => P);

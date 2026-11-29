@@ -206,9 +206,15 @@ is
 
    type Offset_Array is array (Positive range <>) of Positive;
 
+   function Ordered_Starts (Starts : Offset_Array; Count : Natural) return Boolean is
+     (Starts'First = 1 and then Count <= Starts'Last
+      and then (Count = 0 or else Starts (1) = 1)
+      and then (for all I in 2 .. Count => Starts (I - 1) < Starts (I)))
+     with Ghost;
+
    --  Starts (1 .. Count) are the chapter's page starts.  Count is 0 for an
-   --  empty text.  If Starts is too short, the last page it holds runs to
-   --  the end of the text and Complete is False.
+   --  empty text.  If another page is needed after the table fills,
+   --  Complete is False and Starts contains the recorded prefix.
    procedure Paginate
      (T        : Text_Metrics.Table;
       F        : Truetype.Font;
@@ -220,7 +226,9 @@ is
       Complete : out Boolean)
      with Pre  => Text'First = 1 and then Text'Last < Positive'Last
                   and then Starts'First = 1 and then Starts'Length > 0,
-          Post => Count <= Starts'Last
+          Post => Ordered_Starts (Starts, Count)
+                  and then (Count = 0) = (Text'Length = 0)
+                  and then (if not Complete then Count = Starts'Length)
                   and then (for all I in 1 .. Count => Starts (I) <= Text'Last);
 
    --  The page (1 .. Count) that contains byte Offset.
