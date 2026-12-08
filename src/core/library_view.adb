@@ -6,7 +6,7 @@ is
    Margin   : constant := 16;
    Top      : constant := Status_Bar.Height + 8;
    Footer   : constant := 60;
-   Pad      : constant := 18;   --  vertical padding inside a row
+   Pad      : constant := 14;   --  vertical padding inside a row
    Foot_Size : constant := 22;
 
    --  The Settings button, at the right of the footer.
@@ -77,8 +77,9 @@ is
       end loop;
    end Mark;
 
+   --  A title takes up to two lines, so every row is two lines high.
    function Pitch (F : Truetype.Font) return Positive is
-     (Text_Raster.Line_Height_Px (F, Name_Size) + Pad);
+     (2 * Text_Raster.Line_Height_Px (F, Name_Size) + Pad);
 
    function Rows_Per_Page (F : Truetype.Font) return Positive is
      (Positive'Max (1, (Mono_Frame.Height - Top - Footer) / Pitch (F)));
@@ -149,6 +150,7 @@ is
       Rows  : constant Positive := Rows_Per_Page (F);
       First : constant Positive := Page_First (F, Selected);
       P     : constant Positive := Pitch (F);
+      LH    : constant Positive := Text_Raster.Line_Height_Px (F, Name_Size);
       Asc   : constant Natural := Text_Raster.Ascent_Px (F, Name_Size);
       Desc  : constant Natural := Text_Raster.Descent_Px (F, Name_Size);
       Max_W : constant := Mono_Frame.Width - 2 * Margin;
@@ -177,7 +179,6 @@ is
       for I in First .. Last loop
          declare
             Y        : constant Integer := Top + (I - First) * P;
-            Baseline : constant Integer := Y + (P + Asc - Desc) / 2;
             T        : constant String := Shelf.Title (L, I);
             Sel      : constant Boolean := I = Selected;
             Up       : constant Boolean := Shelf.Is_Up (L, I);
@@ -188,6 +189,12 @@ is
             W        : constant Integer :=
               Max_W - (if Up or Folder then Mark_W else 0);
             Cut      : Natural;
+            F1       : Positive;
+            L1       : Natural;
+            N1       : Positive;
+            --  The baseline of a two-line title's first line.
+            Top_Base : constant Integer :=
+              Y + (P - 2 * LH) / 2 + (LH + Asc - Desc) / 2;
          begin
             if Sel then
                Mono_Frame.Fill_Rect (Fr, 0, Y, Mono_Frame.Width, P);
@@ -200,15 +207,35 @@ is
             end if;
             if Text_Raster.Width (F, Name_Size, T) <= W then
                Text_Raster.Draw_Text
-                 (Fr, F, Name_Size, X, Baseline, T, Black => not Sel);
+                 (Fr, F, Name_Size, X, Y + (P + Asc - Desc) / 2, T,
+                  Black => not Sel);
             else
-               Cut := Text_Raster.Fit
-                 (F, Name_Size, T,
-                  Natural'Max
-                    (0, W - Text_Raster.Width (F, Name_Size, Ellipsis)));
+               --  Two lines, broken at a space; the second is cut short with
+               --  an ellipsis when the rest of the title still does not fit.
+               Text_Raster.Wrap_Line (F, Name_Size, T, 1, W, F1, L1, N1);
                Text_Raster.Draw_Text
-                 (Fr, F, Name_Size, X, Baseline,
-                  T (T'First .. Cut) & Ellipsis, Black => not Sel);
+                 (Fr, F, Name_Size, X, Top_Base, T (F1 .. L1),
+                  Black => not Sel);
+               if N1 <= T'Last then
+                  declare
+                     R : constant String := T (N1 .. T'Last);
+                  begin
+                     if Text_Raster.Width (F, Name_Size, R) <= W then
+                        Text_Raster.Draw_Text
+                          (Fr, F, Name_Size, X, Top_Base + LH, R,
+                           Black => not Sel);
+                     else
+                        Cut := Text_Raster.Fit
+                          (F, Name_Size, R,
+                           Natural'Max
+                             (0, W - Text_Raster.Width
+                                       (F, Name_Size, Ellipsis)));
+                        Text_Raster.Draw_Text
+                          (Fr, F, Name_Size, X, Top_Base + LH,
+                           R (R'First .. Cut) & Ellipsis, Black => not Sel);
+                     end if;
+                  end;
+               end if;
             end if;
          end;
       end loop;

@@ -26,7 +26,7 @@ The X4 Pro panel controller varies by production batch, so the controller was pr
 [x4] panel probe FLG=0x13 VER=00 0f 68 00 00 BUSY=high
 ```
 
-For UC81xx parts, VER byte 2 is LUT_VER; `0x68` identifies this unit as a **UC8279**. This live probe is more reliable than the OEM NVS `hw_calib/screenType=0` hint, which looked like the SSD1677 default but did not identify this unit's actual panel. Other X4 Pro units may have SSD1677 or UC8179; the current UC8279 refresh path is selected for this unit's `0x68` result.
+For UC81xx parts, VER byte 2 is LUT_VER; `0x68` identifies this unit as a **UC8279**. This live probe is more reliable than the OEM NVS `hw_calib/screenType=0` hint, which looked like the SSD1677 default but did not identify this unit's actual panel. The UC8279 also ships on other glass: a later X4 Pro batch (2026-12) probed `FLG=0x13 VER=00 00 02 00 00`, the QY glass, and runs the same black-and-white refresh. sxos selects the UC8279 path for every LUT_VER the FreeInk SDK assigns to the UC8279 (`verIdIsUc8279`: `0x02`, `0x03`, `0x67`–`0x69`); for `0x02`/`0x03` the grey pass uses the QY anti-aliasing bank (FreeInk's `kXtfAa02`). Any other value takes the SSD1677 path. Other X4 Pro units may have SSD1677 or UC8179.
 
 ## Lessons from the first blank-screen attempt
 

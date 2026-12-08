@@ -10,7 +10,7 @@ package body Display_IO with SPARK_Mode => Off is
    --  GPIO1 is the board's master peripheral rail and must be asserted before
    --  the display is initialized. The X4 Pro panel controller varies by batch;
    --  Probe_Controller reads the live UC81xx version register; this device
-   --  reports LUT_VER=0x68 (UC8279).
+   --  reports LUT_VER=0x68 (UC8279, ZHX glass), a later batch 0x02 (QY glass).
    SCLK_Pin : constant ESP32S3.GPIO.Pin_Id := 12;
    MOSI_Pin : constant ESP32S3.GPIO.Pin_Id := 11;
    CS_Pin   : constant ESP32S3.GPIO.Pin_Id := 13;
