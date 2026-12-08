@@ -202,9 +202,9 @@ sharp text is slight to the eye. Refresh times not yet measured.
   goes up as for `Show`; then the two RAM planes are loaded from frame and
   masks so that white, black, light and dark grey get distinct codes, and
   one refresh with stock's anti-aliasing tables (external LUTs, REG=1, the
-  `LUT_VER` 0x68 bank) lightens the grey pixels; both planes then get the
-  base back. With that bank light and dark grey are the same tone, so the
-  glass shows three levels.
+  `LUT_VER` 0x68 "ZHX" bank, or the "QY" bank for 0x02/0x03) lightens the
+  grey pixels; both planes then get the base back. With that bank light
+  and dark grey are the same tone, so the glass shows three levels.
 - After the first grey refresh, a fast update under a grey page, and the
   screen after a grey one, go through stock's non-flashing transition
   tables ("prebw_mid") instead of the plain DU, as FreeInk does to keep

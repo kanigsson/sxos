@@ -8,6 +8,13 @@ package body X4_Display with SPARK_Mode => On is
    White_Row : constant White_Row_Buffer := (others => 16#FF#);
    Controller_Variant : Byte := 16#FF#;
 
+   --  LUT_VER values of the X4 Pro's UC8279 glass, as the FreeInk SDK
+   --  (verIdIsUc8279) and the stock firmware know them: 0x02/0x03 QY glass,
+   --  0x67..0x69 ZHX.
+   function Is_UC8279 return Boolean is
+     (Controller_Variant in 16#02# | 16#03# | 16#67# .. 16#69#);
+   function Is_QY return Boolean is (Controller_Variant in 16#02# | 16#03#);
+
    --  UC8279 gate geometry: 600 gates addressed, the 480 visible ones start
    --  at gate 120.
    Gate_Offset    : constant := 120;
@@ -261,6 +268,19 @@ package body X4_Display with SPARK_Mode => On is
        16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#),
       (16#01#, 16#02#, 16#03#, 16#81#, 16#01#, 16#01#, 16#01#,
        16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#));
+   --  The QY bank (LUT_VER 0x02 and 0x03): the ZHX bank with byte 2 of each
+   --  table one frame shorter (FreeInk's kXtfAa02).
+   Grey_Lut_QY : constant Lut_Bank :=
+     ((16#01#, 16#02#, 16#02#, 16#01#, 16#01#, 16#01#, 16#01#,
+       16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#),
+      (16#01#, 16#02#, 16#02#, 16#41#, 16#01#, 16#01#, 16#01#,
+       16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#),
+      (16#01#, 16#02#, 16#82#, 16#01#, 16#01#, 16#01#, 16#01#,
+       16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#),
+      (16#01#, 16#02#, 16#82#, 16#01#, 16#01#, 16#01#, 16#01#,
+       16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#),
+      (16#01#, 16#02#, 16#02#, 16#81#, 16#01#, 16#01#, 16#01#,
+       16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#, 16#01#));
    Grey_Lut_Length : constant := 49;
 
    --  Stock's non-flashing transition from the screen in DTM1 to the one
@@ -386,7 +406,7 @@ package body X4_Display with SPARK_Mode => On is
       Command (16#00#); -- panel setting, REG=1: external tables
       Data_Byte (16#37#);
       Data_Byte (16#4D#);
-      Send_Luts (Grey_Lut, Grey_Lut_Length);
+      Send_Luts ((if Is_QY then Grey_Lut_QY else Grey_Lut), Grey_Lut_Length);
       Command (16#50#); -- CDI, constant on every grey refresh
       Data_Byte (16#97#);
       Power_On;
@@ -402,8 +422,9 @@ package body X4_Display with SPARK_Mode => On is
    begin
       Display_IO.Initialize (Controller_Variant);
 
-      if Controller_Variant = 16#68# then
-         Log ("[x4] using X4 Pro UC8279 LUT_VER=0x68 waveform");
+      if Is_UC8279 then
+         Log (if Is_QY then "[x4] using X4 Pro UC8279 waveform, QY glass"
+              else "[x4] using X4 Pro UC8279 waveform, ZHX glass");
          Initialize_UC8279;
       else
          Log ("[x4] using SSD1677-compatible X4 waveform");
@@ -488,7 +509,7 @@ package body X4_Display with SPARK_Mode => On is
       Kind  : Refresh_Kind := Fast_Update)
    is
    begin
-      if Controller_Variant /= 16#68# then
+      if not Is_UC8279 then
          Show (Frame, Kind);
          return;
       end if;
@@ -503,7 +524,7 @@ package body X4_Display with SPARK_Mode => On is
    procedure Show (Frame : Mono_Frame.Frame; Kind : Refresh_Kind := Fast_Update) is
       Offset : Natural := 0;
    begin
-      if Controller_Variant = 16#68# then
+      if Is_UC8279 then
          Show_Base_UC8279 (Frame, Kind, Before_Grey => False);
          Grey_Shown := False;
          return;
@@ -536,7 +557,7 @@ package body X4_Display with SPARK_Mode => On is
 
    procedure Sleep is
    begin
-      if Controller_Variant = 16#68# then
+      if Is_UC8279 then
          if Powered then
             Command (16#02#); -- power off (charge pumps), wait for idle
             Pause (5);
